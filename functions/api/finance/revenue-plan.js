@@ -1,6 +1,7 @@
 import { json, requireUser, readJson } from "../../_lib/auth.js";
 import { buildRevenuePlan } from "../../_lib/revenue-plan.js";
-const amount=value=>{const n=Number(value);return Number.isFinite(n)&&n>=0&&n<=100000000?n:null;};
+import { roundMoney } from "../../_lib/finance.js";
+const amount=value=>{const n=roundMoney(value);return Number.isFinite(n)&&n>=0&&n<=100000000?n:null;};
 function monthContext(zone){
  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()),v=Object.fromEntries(parts.map(x=>[x.type,x.value]));
  const days=new Date(Number(v.year),Number(v.month),0).getDate();
