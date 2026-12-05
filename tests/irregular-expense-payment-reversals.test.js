@@ -65,5 +65,5 @@ test("reversal API creates its own reversal id and scopes occurrence lookup to t
  assert.match(reverse,/const reversalId=newId\(\)/);
  assert.match(reverse,/\.bind\(reversalId,user\.id,paymentId/);
  assert.match(reverse,/return json\(\{ok:true,id:reversalId/);
- assert.match(source,/WHERE irregular_expense_id=\\? AND user_id=\\? AND scheduled_due_date=\\?/);
+ assert.ok(source.includes("WHERE irregular_expense_id=? AND user_id=? AND scheduled_due_date=?"));
 });
