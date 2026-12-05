@@ -14,7 +14,7 @@ export async function onRequestPost({request,env}){
  const today=dateInZone(settings?.timezone||"Europe/Moscow");
  const b=await readJson(request)||{},action=String(b.action||"");
  if(action==="create"){
-  const source=clean(b.source_bucket_id,100),type=String(b.target_type||""),target=clean(b.target_id,100),amount=Math.round(Number(b.amount)*100)/100,date=String(b.transferred_on||today),note=clean(b.note,500),rid=clean(b.request_id,100);
+  const source=clean(b.source_bucket_id,100),type=String(b.target_type||""),target=clean(b.target_id,100),amount=Math.round((Number(b.amount)+Number.EPSILON)*100)/100,date=String(b.transferred_on||today),note=clean(b.note,500),rid=clean(b.request_id,100);
   if(!source||!target||!["goal","reserve"].includes(type)||!Number.isFinite(amount)||amount<=0||amount>100000000||!validDate(date)||rid.length<12)return json({error:"Проверь корзину, получателя, сумму, дату и идентификатор операции"},400);
   const prior=await env.DB.prepare("SELECT id,source_bucket_id,target_type,target_id,amount,transferred_on,note FROM bucket_funding_transfers WHERE user_id=? AND request_id=?").bind(user.id,rid).first();
   if(prior){if(prior.source_bucket_id!==source||prior.target_type!==type||prior.target_id!==target||Math.abs(Number(prior.amount)-amount)>0.0001||prior.transferred_on!==date||String(prior.note||"")!==note)return json({error:"Идентификатор уже использован для другой операции"},409);return json({ok:true,id:prior.id,idempotent:true});}
