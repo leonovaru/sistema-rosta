@@ -62,3 +62,12 @@ test("dream plan reversal totals only include reversals owned by the payment or 
  assert.match(api,/JOIN obligation_payments p ON p\.id=r\.obligation_payment_id AND p\.user_id=r\.user_id/);
  assert.match(api,/LEFT JOIN bucket_funding_transfer_reversals r ON r\.transfer_id=t\.id AND r\.user_id=t\.user_id/);
 });
+
+
+test("dream funding balance reversal joins and voice task-step labels stay tenant-scoped",()=>{
+ const dreams=source("functions/api/dreams.js");
+ const voice=source("functions/api/tasks/voice-intake.js");
+ assert.match(dreams,/JOIN debt_payments p ON p\.id=r\.debt_payment_id AND p\.user_id=r\.user_id WHERE r\.user_id=g\.user_id AND p\.user_id=g\.user_id/);
+ assert.match(dreams,/JOIN obligation_payments p ON p\.id=r\.obligation_payment_id AND p\.user_id=r\.user_id WHERE r\.user_id=g\.user_id AND p\.user_id=g\.user_id/);
+ assert.match(voice,/JOIN tasks t ON t\.id=s\.task_id AND t\.user_id=s\.user_id WHERE s\.user_id=\?/);
+});
