@@ -23,3 +23,10 @@ test("task list joins direction labels only within the owning account",()=>{
  assert.match(api,/LEFT JOIN directions d ON d\.id=t\.direction_id AND d\.user_id=t\.user_id/);
  assert.match(api,/WHERE t\.user_id=\?/);
 });
+
+
+test("payment history joins debt and obligation labels only within the owning account",()=>{
+ const api=source("functions/api/finance.js");
+ assert.match(api,/JOIN debts d ON d\.id=p\.debt_id AND d\.user_id=p\.user_id/);
+ assert.match(api,/JOIN payment_obligations o ON o\.id=p\.obligation_id AND o\.user_id=p\.user_id/);
+});
