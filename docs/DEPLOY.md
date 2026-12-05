@@ -13,7 +13,8 @@
 2. Build command оставить пустым; output directory — `public`.
 3. Настроить D1 binding с именем `DB` для нужного окружения. Для preview использовать отдельную тестовую D1, не production-базу.
 4. Проверить Workers AI binding `AI` в настройках Pages. Без него AI-функции должны использовать предусмотренный алгоритмический резерв, а вызовы AI не должны считаться проверенными.
-5. Не публиковать реальные пользовательские данные и не использовать production-базу для preview.
+5. **До ввода личных данных закрой доступ через Cloudflare Access.** Включи Access policy для preview deployments (Pages → Settings → General → Enable access policy). Важно: по документации Cloudflare эта настройка защищает preview URL, но сама по себе не защищает production `<project>.pages.dev` и custom domain. Для production `pages.dev` создай отдельное Access application на точный hostname `<project>.pages.dev`; если подключишь свой домен, создай отдельное self-hosted Access application и для него. Проверь в приватном окне, что без авторизации приложение недоступно, а после входа доступ открывается. Официальные инструкции: [Preview deployments access](https://developers.cloudflare.com/pages/configuration/preview-deployments/) и [Pages known issues — Enable Access on pages.dev](https://developers.cloudflare.com/pages/platform/known-issues/).
+6. Не публиковать реальные пользовательские данные и не использовать production-базу для preview.
 
 ## Проверка миграций D1 — обязательный preflight
 
