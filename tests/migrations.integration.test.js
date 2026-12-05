@@ -136,6 +136,17 @@ test("base schema and every ordered D1 migration apply to a clean SQLite databas
     .run("obligation_reversal_cross_owner","u2","obligation_payment_cross_owner",5,"2026-11-27","Некорректная межпользовательская отмена");
    assert.equal(db.prepare("SELECT amount FROM obligation_payment_bucket_net WHERE user_id='u1' AND bucket_id='bucket_test'").get().amount,5);
 
+   db.prepare("INSERT INTO cash_reserves(id,user_id,title,target_amount,current_amount) VALUES(?,?,?,?,?)")
+    .run("reserve_cross_owner","u1","Резерв для проверки",100,0);
+   db.prepare("INSERT INTO bucket_funding_transfers(id,user_id,source_bucket_id,target_type,target_id,amount,transferred_on,note,request_id) VALUES(?,?,?,?,?,?,?,?,?)")
+    .run("transfer_cross_owner","u1","bucket_test","reserve","reserve_cross_owner",20,"2026-11-28","Тест изоляции","transfer-cross-owner-request");
+   db.exec("DROP TRIGGER trg_funding_reversal_validate");
+   db.prepare("INSERT INTO bucket_funding_transfer_reversals(id,user_id,transfer_id,amount,reversed_on,reason,request_id) VALUES(?,?,?,?,?,?,?)")
+    .run("transfer_reversal_cross_owner","u2","transfer_cross_owner",20,"2026-11-29","Некорректная межпользовательская отмена","transfer-reversal-cross-owner-request");
+   assert.equal(db.prepare("SELECT amount FROM bucket_funding_transfer_net WHERE user_id='u1' AND source_bucket_id='bucket_test'").get().amount,20);
+   assert.equal(db.prepare("SELECT current_amount FROM cash_reserves WHERE id='reserve_cross_owner' AND user_id='u1'").get().current_amount,20);
+
+
 
 
 
