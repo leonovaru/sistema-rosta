@@ -96,3 +96,11 @@ test("funding transfer guards scope irregular-expense reversals to the same tena
  const joins=migration.match(/JOIN expenses e ON e\.id=r\.expense_id AND e\.user_id=r\.user_id/g)||[];
  assert.equal(joins.length,8);
 });
+
+
+test("goal funding cap subtracts only same-owner transfer reversals",()=>{
+ const migration=source("migrations/0086_scope_goal_funding_reversal.sql");
+ assert.match(migration,/r\.transfer_id=t\.id AND r\.user_id=t\.user_id/);
+ assert.match(migration,/t\.user_id=NEW\.user_id AND t\.target_type='goal'/);
+ assert.match(migration,/DROP TRIGGER IF EXISTS trg_funding_transfer_goal_cap/);
+});
