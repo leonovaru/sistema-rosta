@@ -115,7 +115,7 @@ test("funding transfer and reserve balance amounts round half cents consistently
 
 test("funding transfer default dates use the account timezone rather than UTC",()=>{
  const source=readFileSync(join(root,"functions/api/finance/transfers.js"),"utf8");
- assert.ok(source.includes("import { dateInZone } from \"../../_lib/finance.js\";"));
+ assert.ok(source.includes("import { dateInZone, roundMoney } from \"../../_lib/finance.js\";"));
  assert.ok(source.includes("const today=dateInZone(settings?.timezone||\"Europe/Moscow\")"));
  assert.ok(source.includes("transferred_on||today"));
  assert.ok(source.includes("reversed_on||today"));
