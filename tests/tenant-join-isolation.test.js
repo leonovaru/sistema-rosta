@@ -71,3 +71,11 @@ test("dream funding balance reversal joins and voice task-step labels stay tenan
  assert.match(dreams,/JOIN obligation_payments p ON p\.id=r\.obligation_payment_id AND p\.user_id=r\.user_id WHERE r\.user_id=g\.user_id AND p\.user_id=g\.user_id/);
  assert.match(voice,/JOIN tasks t ON t\.id=s\.task_id AND t\.user_id=s\.user_id WHERE s\.user_id=\?/);
 });
+
+test("financial bucket net views scope reversal rows to the same tenant",()=>{
+ const migration=source("migrations/0084_scope_financial_reversal_views.sql");
+ assert.match(migration,/JOIN obligation_payments rp ON rp\.id=r\.obligation_payment_id AND rp\.user_id=r\.user_id/);
+ assert.match(migration,/ON r\.transfer_id=t\.id AND r\.user_id=t\.user_id/);
+ assert.match(migration,/DROP VIEW IF EXISTS obligation_payment_bucket_net/);
+ assert.match(migration,/DROP VIEW IF EXISTS bucket_funding_transfer_net/);
+});
