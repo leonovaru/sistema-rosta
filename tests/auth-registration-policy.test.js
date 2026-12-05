@@ -15,9 +15,9 @@ test("first-account registration accepts the configured secret", () => {
   assert.equal(isBootstrapAuthorized({ BOOTSTRAP_TOKEN: secret }, { bootstrapToken: secret }), true);
 });
 
-test("open registration is controlled only by explicit ALLOW_REGISTRATION=true", () => {
-  assert.equal(isBootstrapAuthorized({ ALLOW_REGISTRATION: "true" }, {}), true);
-  assert.equal(isBootstrapAuthorized({ ALLOW_REGISTRATION: "false" }, {}), false);
+test("ALLOW_REGISTRATION cannot bypass the one-time bootstrap secret", () => {
+  assert.equal(isBootstrapAuthorized({ ALLOW_REGISTRATION: "true" }, {}), false);
+  assert.equal(isBootstrapAuthorized({ ALLOW_REGISTRATION: "true", BOOTSTRAP_TOKEN: "b".repeat(48) }, {}), false);
 });
 
 import { isCrossOriginMutation } from "../functions/_middleware.js";
