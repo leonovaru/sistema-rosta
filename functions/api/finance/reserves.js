@@ -12,7 +12,7 @@ export async function onRequestPost({request,env}){
  const user=await requireUser(request,env);if(!user)return json({error:"Необходим вход"},401);
  const b=await readJson(request)||{},action=String(b.action||"");
  if(action==="contribution"||action==="withdrawal"){
-  const id=clean(b.id,100),amount=Number(b.amount),note=clean(b.note,500),requestId=clean(b.request_id,100);
+  const id=clean(b.id,100),amount=Math.round(Number(b.amount)*100)/100,note=clean(b.note,500),requestId=clean(b.request_id,100);
   if(!id||!Number.isFinite(amount)||amount<=0||amount>100000000||!/^[a-zA-Z0-9_-]{16,100}$/.test(requestId))return json({error:"Проверь сумму операции и идентификатор запроса"},400);
   const transactionType=action==="contribution"?"contribution":"withdrawal";
   const prior=await env.DB.prepare("SELECT id,reserve_id,transaction_type,amount,note FROM cash_reserve_transactions WHERE user_id=? AND request_id=?").bind(user.id,requestId).first();
