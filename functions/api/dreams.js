@@ -18,9 +18,9 @@ CASE WHEN b.id IS NULL THEN NULL ELSE
  COALESCE((SELECT SUM(a.amount) FROM income_bucket_allocations a WHERE a.user_id=g.user_id AND a.bucket_id=b.id),0)
  - COALESCE((SELECT SUM(e.amount-COALESCE((SELECT SUM(r.amount) FROM irregular_expense_payment_reversals r WHERE r.expense_id=e.id AND r.user_id=e.user_id),0)) FROM expenses e WHERE e.user_id=g.user_id AND e.bucket_id=b.id),0)
  - COALESCE((SELECT SUM(p.amount) FROM debt_payments p WHERE p.user_id=g.user_id AND p.bucket_id=b.id),0)
- + COALESCE((SELECT SUM(r.amount) FROM debt_payment_reversals r JOIN debt_payments p ON p.id=r.debt_payment_id WHERE p.user_id=g.user_id AND p.bucket_id=b.id),0)
+ + COALESCE((SELECT SUM(r.amount) FROM debt_payment_reversals r JOIN debt_payments p ON p.id=r.debt_payment_id AND p.user_id=r.user_id WHERE r.user_id=g.user_id AND p.user_id=g.user_id AND p.bucket_id=b.id),0)
  - COALESCE((SELECT SUM(p.amount) FROM obligation_payments p WHERE p.user_id=g.user_id AND p.bucket_id=b.id),0)
- + COALESCE((SELECT SUM(r.amount) FROM obligation_payment_reversals r JOIN obligation_payments p ON p.id=r.obligation_payment_id WHERE p.user_id=g.user_id AND p.bucket_id=b.id),0)
+ + COALESCE((SELECT SUM(r.amount) FROM obligation_payment_reversals r JOIN obligation_payments p ON p.id=r.obligation_payment_id AND p.user_id=r.user_id WHERE r.user_id=g.user_id AND p.user_id=g.user_id AND p.bucket_id=b.id),0)
  - COALESCE((SELECT SUM(t.amount-COALESCE((SELECT SUM(r.amount) FROM bucket_funding_transfer_reversals r WHERE r.transfer_id=t.id AND r.user_id=t.user_id),0)) FROM bucket_funding_transfers t WHERE t.user_id=g.user_id AND t.source_bucket_id=b.id),0)
 END AS funding_bucket_available
 FROM financial_goals g LEFT JOIN income_buckets b ON b.id=g.funding_bucket_id AND b.user_id=g.user_id
