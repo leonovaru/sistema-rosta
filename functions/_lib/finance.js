@@ -1,3 +1,8 @@
+export function roundMoney(value) {
+  const amount=Number(value);
+  return Math.round((amount+Number.EPSILON)*100)/100;
+}
+
 export function addDays(date,days) {
   const value=new Date(date+"T12:00:00Z");
   value.setUTCDate(value.getUTCDate()+days);
