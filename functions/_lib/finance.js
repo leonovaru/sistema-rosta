@@ -1,6 +1,6 @@
 export function roundMoney(value) {
   const amount=Number(value);
-  return Math.round((amount+Number.EPSILON)*100)/100;
+  return Math.sign(amount)*Math.round((Math.abs(amount)+Number.EPSILON)*100)/100;
 }
 
 export function addDays(date,days) {
