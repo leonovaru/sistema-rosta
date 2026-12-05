@@ -56,7 +56,7 @@ export async function onRequestPost({request,env}){
   await env.DB.prepare("DELETE FROM cash_reserves WHERE id=? AND user_id=?").bind(id,user.id).run();
   return json({ok:true});
  }
- const title=clean(b.title,160),purpose=clean(b.purpose,500),target=Number(b.target_amount),current=Number(b.current_amount||0),monthly=Number(b.monthly_contribution||0),date=b.target_date?String(b.target_date):null;
+ const title=clean(b.title,160),purpose=clean(b.purpose,500),target=roundMoney(b.target_amount),current=roundMoney(b.current_amount||0),monthly=roundMoney(b.monthly_contribution||0),date=b.target_date?String(b.target_date):null;
  if(!title||!Number.isFinite(target)||target<=0||target>1000000000||!Number.isFinite(current)||current<0||current>target||!Number.isFinite(monthly)||monthly<0||monthly>target||!validDate(date))return json({error:"Проверь название, целевую сумму, накоплено, ежемесячный взнос и дату"},400);
  if(action==="update"){
   const id=clean(b.id,100),r=await env.DB.prepare("UPDATE cash_reserves SET title=?,purpose=?,target_amount=?,monthly_contribution=?,target_date=?,active=?,updated_at=datetime('now') WHERE id=? AND user_id=? AND current_amount<=?").bind(title,purpose,target,monthly,date,b.active===false?0:1,id,user.id,target).run();
