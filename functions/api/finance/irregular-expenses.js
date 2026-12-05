@@ -28,7 +28,7 @@ export async function onRequestPost({request,env}){
    return json({ok:true,payment_id:prior.id,replayed:true});
   }
   if(Number(item.active)!==1)return json({error:"Активный нерегулярный расход не найден"},404);
-  const occurrence=await env.DB.prepare("SELECT status FROM irregular_expense_payment_occurrences WHERE irregular_expense_id=? AND scheduled_due_date=?").bind(expenseId,dueDate).first();
+  const occurrence=await env.DB.prepare("SELECT status FROM irregular_expense_payment_occurrences WHERE irregular_expense_id=? AND user_id=? AND scheduled_due_date=?").bind(expenseId,user.id,dueDate).first();
   if(occurrence?.status==="paid")return json({error:"Этот период уже оплачен"},409);
   const historical=dueDate<item.next_date;
   if(historical&&!occurrence)return json({error:"Период не найден в истории оплат"},409);
@@ -81,7 +81,8 @@ export async function onRequestPost({request,env}){
   if(!payment.expense_id||!payment.scheduled_due_date)return json({error:"Эту старую оплату нельзя отменить автоматически: нет однозначной связи с расходом или периодом"},409);
   const existing=await env.DB.prepare("SELECT id FROM irregular_expense_payment_reversals WHERE irregular_expense_payment_id=? AND user_id=?").bind(paymentId,user.id).first();
   if(existing)return json({error:"Эта оплата уже отменена"},409);
-  const statements=[env.DB.prepare("INSERT INTO irregular_expense_payment_reversals (id,user_id,irregular_expense_payment_id,expense_id,amount,reversed_on,reason,request_id) VALUES (?,?,?,?,?,?,?,?)").bind(id,user.id,paymentId,payment.expense_id,payment.amount,reversedOn,reason,requestId)];
+  const reversalId=newId();
+  const statements=[env.DB.prepare("INSERT INTO irregular_expense_payment_reversals (id,user_id,irregular_expense_payment_id,expense_id,amount,reversed_on,reason,request_id) VALUES (?,?,?,?,?,?,?,?)").bind(reversalId,user.id,paymentId,payment.expense_id,payment.amount,reversedOn,reason,requestId)];
   if(payment.frequency==="once")statements.push(env.DB.prepare("UPDATE irregular_expenses SET active=1,next_date=?,updated_at=datetime('now') WHERE id=? AND user_id=?").bind(payment.scheduled_due_date,payment.irregular_expense_id,user.id));
   try{await env.DB.batch(statements);}
   catch(error){
@@ -94,7 +95,7 @@ export async function onRequestPost({request,env}){
    }
    throw error;
   }
-  return json({ok:true,id,reopened_period:payment.scheduled_due_date,restored_one_time:payment.frequency==="once"});
+  return json({ok:true,id:reversalId,reopened_period:payment.scheduled_due_date,restored_one_time:payment.frequency==="once"});
  }
  if(action==="delete"){
   const id=clean(b.id,100);
