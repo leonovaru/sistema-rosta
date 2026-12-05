@@ -19,3 +19,37 @@ test("open registration is controlled only by explicit ALLOW_REGISTRATION=true",
   assert.equal(isBootstrapAuthorized({ ALLOW_REGISTRATION: "true" }, {}), true);
   assert.equal(isBootstrapAuthorized({ ALLOW_REGISTRATION: "false" }, {}), false);
 });
+
+import { isCrossOriginMutation } from "../functions/_middleware.js";
+
+test("same-origin JSON mutation is allowed", () => {
+  const request = new Request("https://app.example.test/api/auth/login", {
+    method: "POST",
+    headers: { Origin: "https://app.example.test", "Sec-Fetch-Site": "same-origin" }
+  });
+  assert.equal(isCrossOriginMutation(request), false);
+});
+
+test("cross-origin mutation is blocked", () => {
+  const request = new Request("https://app.example.test/api/auth/logout", {
+    method: "POST",
+    headers: { Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" }
+  });
+  assert.equal(isCrossOriginMutation(request), true);
+});
+
+test("opaque null origin mutation is blocked", () => {
+  const request = new Request("https://app.example.test/api/auth/logout", {
+    method: "POST",
+    headers: { Origin: "null" }
+  });
+  assert.equal(isCrossOriginMutation(request), true);
+});
+
+test("cross-origin GET requests are not blocked by the mutation guard", () => {
+  const request = new Request("https://app.example.test/api/auth/me", {
+    method: "GET",
+    headers: { Origin: "https://evil.example", "Sec-Fetch-Site": "cross-site" }
+  });
+  assert.equal(isCrossOriginMutation(request), false);
+});
