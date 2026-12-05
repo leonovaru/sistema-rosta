@@ -30,3 +30,19 @@ test("payment history joins debt and obligation labels only within the owning ac
  assert.match(api,/JOIN debts d ON d\.id=p\.debt_id AND d\.user_id=p\.user_id/);
  assert.match(api,/JOIN payment_obligations o ON o\.id=p\.obligation_id AND o\.user_id=p\.user_id/);
 });
+
+
+test("financial reversal aggregates cannot mix rows across account owners",()=>{
+ const finance=source("functions/api/finance.js");
+ const irregular=source("functions/api/finance/irregular-expenses.js");
+ const buckets=source("functions/api/finance/buckets.js");
+ assert.match(finance,/JOIN debt_payments rp ON rp\.id=r\.debt_payment_id AND r\.user_id=rp\.user_id/);
+ assert.match(finance,/JOIN obligation_payments p ON p\.id=r\.obligation_payment_id AND r\.user_id=p\.user_id/);
+ assert.match(finance,/JOIN bucket_funding_transfers t ON t\.id=r\.transfer_id AND r\.user_id=t\.user_id/);
+ assert.match(irregular,/JOIN debt_payments p ON p\.id=r\.debt_payment_id AND r\.user_id=p\.user_id/);
+ assert.match(irregular,/JOIN obligation_payments p ON p\.id=r\.obligation_payment_id AND r\.user_id=p\.user_id/);
+ assert.match(irregular,/JOIN bucket_funding_transfers t ON t\.id=r\.transfer_id AND r\.user_id=t\.user_id/);
+ assert.match(buckets,/LEFT JOIN bucket_funding_transfer_reversals r ON r\.transfer_id=t\.id AND r\.user_id=t\.user_id/);
+ assert.match(buckets,/JOIN debt_payments p ON p\.id=r\.debt_payment_id AND p\.user_id=r\.user_id/);
+ assert.match(buckets,/JOIN obligation_payments p ON p\.id=r\.obligation_payment_id AND p\.user_id=r\.user_id/);
+});
