@@ -9,6 +9,7 @@ test("roundMoney rounds positive half-cent values consistently and keeps sub-hal
  assert.equal(roundMoney(10.005),10.01);
  assert.equal(roundMoney(1.004),1);
  assert.equal(roundMoney(0.004),0);
+ assert.equal(roundMoney(-1.005),-1.01);
 });
 
 test("income allocation normalizes the source amount before distributing cents",()=>{
