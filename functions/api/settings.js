@@ -1,4 +1,5 @@
 import { json, requireUser, readJson } from "../_lib/auth.js";
+import { roundMoney } from "../_lib/finance.js";
 
 export async function onRequestGet({ request, env }) {
   const user = await requireUser(request, env);
@@ -15,7 +16,7 @@ export async function onRequestPut({ request, env }) {
   const user = await requireUser(request, env);
   if (!user) return json({ error: "Необходим вход" }, 401);
   const body = await readJson(request);
-  const target = Number(body?.monthly_target);
+  const target = roundMoney(body?.monthly_target);
   const timezone = String(body?.timezone || "Europe/Moscow");
   const capacity = Math.round(Number(body?.daily_capacity_minutes ?? 360));
   if (!Number.isInteger(capacity) || capacity < 30 || capacity > 960) return json({ error: "Доступное время должно быть от 30 до 960 минут" }, 400);
