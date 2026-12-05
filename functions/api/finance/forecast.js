@@ -1,5 +1,5 @@
 import { json, requireUser, readJson, newId } from "../../_lib/auth.js";
-import { addDays } from "../../_lib/finance.js";
+import { addDays, roundMoney } from "../../_lib/finance.js";
 import { buildCashflowForecast } from "../../_lib/cashflow-forecast.js";
 import { buildVariableExpenseForecast } from "../../_lib/variable-expense-forecast.js";
 import { buildMonthlyVariableExpenseSchedule } from "../../_lib/monthly-variable-expense-schedule.js";
@@ -46,10 +46,10 @@ export async function onRequestPost({request,env}){
  const user=await requireUser(request,env);if(!user)return json({error:"Необходим вход"},401);
  const body=await readJson(request),action=String(body?.action||"");
  if(action==="starting_balance"){
-  const amount=Number(body.amount);if(!Number.isFinite(amount)||amount<0||amount>1000000000)return json({error:"Укажи корректный остаток"},400);
+  const amount=roundMoney(body.amount);if(!Number.isFinite(amount)||amount<0||amount>1000000000)return json({error:"Укажи корректный остаток"},400);
   await env.DB.prepare("UPDATE settings SET starting_balance=? WHERE user_id=?").bind(amount,user.id).run();return json({ok:true,starting_balance:amount});
  }
- const title=String(body?.title||"").trim(),amount=Number(body?.amount),date=String(body?.expected_date||""),type=String(body?.flow_type||"");
+ const title=String(body?.title||"").trim(),amount=roundMoney(body?.amount),date=String(body?.expected_date||""),type=String(body?.flow_type||"");
  if(!title||title.length>180||!Number.isFinite(amount)||amount<=0||amount>100000000||!validDate(date)||!["income","expense"].includes(type))return json({error:"Проверь название, сумму, дату и тип записи"},400);
  const settings=await env.DB.prepare("SELECT timezone FROM settings WHERE user_id=?").bind(user.id).first();
  if(date<todayInZone(settings?.timezone||"Europe/Moscow"))return json({error:"Нельзя планировать запись на прошедшую дату"},400);
