@@ -46,3 +46,19 @@ test("financial reversal aggregates cannot mix rows across account owners",()=>{
  assert.match(buckets,/JOIN debt_payments p ON p\.id=r\.debt_payment_id AND p\.user_id=r\.user_id/);
  assert.match(buckets,/JOIN obligation_payments p ON p\.id=r\.obligation_payment_id AND p\.user_id=r\.user_id/);
 });
+
+
+test("planner task and weekly history joins keep direction labels tenant-scoped",()=>{
+ const day=source("functions/api/planner/day.js");
+ const week=source("functions/api/planner/week.js");
+ assert.match(day,/LEFT JOIN directions d ON d\.id=t\.direction_id AND d\.user_id=t\.user_id/);
+ assert.equal((week.match(/LEFT JOIN directions d ON d\.id=COALESCE\(t\.direction_id,p\.direction_id,c\.direction_id\) AND d\.user_id=t\.user_id/g)||[]).length,2);
+ assert.match(week,/LEFT JOIN directions d ON d\.id=COALESCE\(t\.direction_id,p\.direction_id\) AND d\.user_id=t\.user_id/);
+});
+
+test("dream plan reversal totals only include reversals owned by the payment or transfer owner",()=>{
+ const api=source("functions/api/dreams/plan.js");
+ assert.match(api,/JOIN debt_payments p ON p\.id=r\.debt_payment_id AND p\.user_id=r\.user_id/);
+ assert.match(api,/JOIN obligation_payments p ON p\.id=r\.obligation_payment_id AND p\.user_id=r\.user_id/);
+ assert.match(api,/LEFT JOIN bucket_funding_transfer_reversals r ON r\.transfer_id=t\.id AND r\.user_id=t\.user_id/);
+});
