@@ -45,3 +45,10 @@ test("manual reserve operations use a persistent request key tied to reserve, ac
  assert.ok(app.includes("financeRequestIdFor(requestKey,payload)"));
  assert.ok(app.includes("clearFinanceRequestId(requestKey,requestId)"));
 });
+
+
+test("manual reserve amounts are normalized to cents before balance and ledger calculations",()=>{
+ assert.match(api,/amount=Math\.round\(Number\(b\.amount\)\*100\)\/100/);
+ assert.match(api,/amount<=0/);
+ assert.match(api,/\.bind\(transactionId,user\.id,id,transactionType,amount,next,note,requestId\)/);
+});
