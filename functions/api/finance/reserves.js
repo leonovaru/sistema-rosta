@@ -1,4 +1,5 @@
 import { json, requireUser, readJson, newId } from "../../_lib/auth.js";
+import { roundMoney } from "../../_lib/finance.js";
 const DATE=/^\d{4}-\d{2}-\d{2}$/;
 const clean=(v,n)=>String(v||"").trim().slice(0,n);
 function validDate(v){if(!v)return true;if(!DATE.test(v))return false;const d=new Date(v+"T12:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v;}
@@ -12,14 +13,14 @@ export async function onRequestPost({request,env}){
  const user=await requireUser(request,env);if(!user)return json({error:"Необходим вход"},401);
  const b=await readJson(request)||{},action=String(b.action||"");
  if(action==="contribution"||action==="withdrawal"){
-  const id=clean(b.id,100),amount=Math.round((Number(b.amount)+Number.EPSILON)*100)/100,note=clean(b.note,500),requestId=clean(b.request_id,100);
+  const id=clean(b.id,100),amount=roundMoney(b.amount),note=clean(b.note,500),requestId=clean(b.request_id,100);
   if(!id||!Number.isFinite(amount)||amount<=0||amount>100000000||!/^[a-zA-Z0-9_-]{16,100}$/.test(requestId))return json({error:"Проверь сумму операции и идентификатор запроса"},400);
   const transactionType=action==="contribution"?"contribution":"withdrawal";
   const prior=await env.DB.prepare("SELECT id,reserve_id,transaction_type,amount,note FROM cash_reserve_transactions WHERE user_id=? AND request_id=?").bind(user.id,requestId).first();
   if(prior){if(prior.reserve_id!==id||prior.transaction_type!==transactionType||Math.abs(Number(prior.amount)-amount)>0.0001||String(prior.note||"")!==note)return json({error:"Идентификатор уже использован для другой операции"},409);return json({ok:true,transaction_id:prior.id,idempotent:true});}
   const reserve=await env.DB.prepare("SELECT id,current_amount,target_amount FROM cash_reserves WHERE id=? AND user_id=? AND active=1").bind(id,user.id).first();
   if(!reserve)return json({error:"Активный резерв не найден"},404);
-  const current=Number(reserve.current_amount||0),delta=action==="contribution"?amount:-amount,next=Math.round((current+delta+Number.EPSILON)*100)/100;
+  const current=Number(reserve.current_amount||0),delta=action==="contribution"?amount:-amount,next=roundMoney(current+delta);
   if(next<0)return json({error:"Сумма снятия превышает накопленный остаток"},400);
   if(next>Number(reserve.target_amount))return json({error:"Пополнение превысит целевую сумму резерва"},400);
   const transactionId=newId();
