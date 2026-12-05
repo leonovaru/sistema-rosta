@@ -130,7 +130,7 @@ export async function onRequestPost({request,env}) {
   }
   if(action==="debt"){
     const amount=validAmount(body.initial_amount),title=String(body.title||"").trim(),dueDay=body.due_day===""||body.due_day==null?null:Number(body.due_day);
-    const rate=Number(body.interest_rate||0),minimum=Number(body.minimum_payment||0);
+    const rate=Number(body.interest_rate||0),minimum=roundMoney(body.minimum_payment||0);
     if(!amount||!title||title.length>180||!Number.isFinite(rate)||rate<0||rate>1000||!Number.isFinite(minimum)||minimum<0||minimum>amount||(dueDay!==null&&(!Number.isInteger(dueDay)||dueDay<1||dueDay>31)))return json({error:"Проверь название, сумму, ставку и параметры долга"},400);
     await env.DB.prepare("INSERT INTO debts (id,user_id,title,creditor,initial_amount,balance,interest_rate,minimum_payment,due_day,notes) VALUES (?,?,?,?,?,?,?,?,?,?)").bind(id,user.id,title,String(body.creditor||"").slice(0,160),amount,amount,rate,minimum,dueDay,String(body.notes||"").slice(0,1000)).run();
     return json({ok:true,id},201);
@@ -138,7 +138,7 @@ export async function onRequestPost({request,env}) {
   if(action==="debt_update"){
     const debtId=String(body.id||""),title=String(body.title||"").trim(),creditor=String(body.creditor||"").trim();
     const rate=Number(String(body.interest_rate??"0").replace(",","."));
-    const minimum=Number(String(body.minimum_payment??"0").replace(",","."));
+    const minimum=roundMoney(String(body.minimum_payment??"0").replace(",","."));
     const dueDay=body.due_day===""||body.due_day==null?null:Number(body.due_day);
     const notes=String(body.notes||"");
     if(!debtId||!title||title.length>180||creditor.length>160||!Number.isFinite(rate)||rate<0||rate>1000||!Number.isFinite(minimum)||minimum<0||minimum>100000000||(dueDay!==null&&(!Number.isInteger(dueDay)||dueDay<1||dueDay>31))||notes.length>1000)return json({error:"Проверь название, кредитора, ставку, минимальный платёж и день оплаты"},400);
