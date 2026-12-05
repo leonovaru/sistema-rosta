@@ -79,3 +79,20 @@ test("financial bucket net views scope reversal rows to the same tenant",()=>{
  assert.match(migration,/DROP VIEW IF EXISTS obligation_payment_bucket_net/);
  assert.match(migration,/DROP VIEW IF EXISTS bucket_funding_transfer_net/);
 });
+
+
+test("funding transfer guards scope irregular-expense reversals to the same tenant",()=>{
+ const migration=source("migrations/0085_scope_funding_transfer_guards.sql");
+ const expected=[
+  "trg_funding_transfer_validate",
+  "trg_funding_transfer_spend_guard_expense",
+  "trg_funding_transfer_spend_guard_debt",
+  "trg_funding_transfer_spend_guard_obligation",
+  "trg_funding_transfer_expense_update",
+  "trg_funding_transfer_allocation_update",
+  "trg_funding_transfer_allocation_delete"
+ ];
+ for(const name of expected) assert.match(migration,new RegExp("CREATE TRIGGER IF NOT EXISTS "+name));
+ const joins=migration.match(/JOIN expenses e ON e\\.id=r\\.expense_id AND e\\.user_id=r\\.user_id/g)||[];
+ assert.equal(joins.length,8);
+});
