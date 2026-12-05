@@ -4,6 +4,7 @@ import {readdirSync,readFileSync} from "node:fs";
 import {join,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {DatabaseSync} from "node:sqlite";
+import {dateInZone} from "../functions/_lib/finance.js";
 const root=join(dirname(fileURLToPath(import.meta.url)),"..");
 function dbWithSchema(){
  const db=new DatabaseSync(":memory:");
@@ -99,4 +100,15 @@ test("transfer idempotency keys reject retries whose operation payload changed",
  assert.ok(source.includes("SELECT id,transfer_id,reversed_on,reason FROM bucket_funding_transfer_reversals"));
  assert.ok(source.includes("prior.transfer_id!==tid||prior.reversed_on!==date||prior.reason!==reason"));
  assert.ok(source.includes("duplicate.transfer_id===tid&&duplicate.reversed_on===date&&duplicate.reason===reason"));
+});
+
+
+test("funding transfer default dates use the account timezone rather than UTC",()=>{
+ const source=readFileSync(join(root,"functions/api/finance/transfers.js"),"utf8");
+ assert.ok(source.includes("import { dateInZone } from \"../../_lib/finance.js\";"));
+ assert.ok(source.includes("const today=dateInZone(settings?.timezone||\"Europe/Moscow\")"));
+ assert.ok(source.includes("transferred_on||today"));
+ assert.ok(source.includes("reversed_on||today"));
+ assert.equal(dateInZone("Europe/Moscow",new Date("2026-12-05T21:30:00.000Z")),"2026-12-06");
+ assert.equal(dateInZone("Europe/Amsterdam",new Date("2026-12-05T21:30:00.000Z")),"2026-12-05");
 });
