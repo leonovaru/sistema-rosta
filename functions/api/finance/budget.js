@@ -1,5 +1,6 @@
 import { json, requireUser, readJson, newId } from "../../_lib/auth.js";
 import { buildBudgetInsights } from "../../_lib/budget-insights.js";
+import { roundMoney } from "../../_lib/finance.js";
 const MONTH=/^\d{4}-(0[1-9]|1[0-2])$/;
 export function isValidBudgetMonth(value){return typeof value==="string"&&MONTH.test(value);}
 export async function onRequestGet({request,env}) {
@@ -25,7 +26,7 @@ export async function onRequestGet({request,env}) {
 }
 export async function onRequestPost({request,env}) {
  const user=await requireUser(request,env);if(!user)return json({error:"Необходим вход"},401);
- const body=await readJson(request),month=String(body?.month||""),category=String(body?.category||"").trim(),amount=Number(body?.planned_amount);
+ const body=await readJson(request),month=String(body?.month||""),category=String(body?.category||"").trim(),amount=roundMoney(body?.planned_amount);
  if(!isValidBudgetMonth(month)||!category||category.length>80||!Number.isFinite(amount)||amount<0||amount>100000000)return json({error:"Проверь месяц, категорию и сумму бюджета"},400);
  await env.DB.prepare("INSERT INTO category_budgets (id,user_id,month,category,planned_amount) VALUES (?,?,?,?,?) ON CONFLICT(user_id,month,category) DO UPDATE SET planned_amount=excluded.planned_amount,updated_at=datetime('now')").bind(newId(),user.id,month,category,amount).run();
  return json({ok:true});
