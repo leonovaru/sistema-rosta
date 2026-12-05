@@ -113,6 +113,13 @@ test("base schema and every ordered D1 migration apply to a clean SQLite databas
    assert.equal(db.prepare("SELECT balance FROM debts WHERE id='debt_test'").get().balance,100);
    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM debt_payment_reversals WHERE debt_payment_id='bucket_debt_payment'").get().count,1);
 
+
+    // Editing debt terms must not rewrite principal, current balance or payment history.
+    db.prepare("UPDATE debts SET title=?,interest_rate=?,minimum_payment=?,due_day=?,notes=?,updated_at=datetime('now') WHERE id=? AND user_id=?").run("Долг с новыми условиями",18.5,15,12,"Уточнённый график","debt_test","u1");
+    const editedDebt=db.prepare("SELECT initial_amount,balance,title,interest_rate,minimum_payment,due_day,notes FROM debts WHERE id='debt_test'").get();
+    assert.deepEqual({...editedDebt},{initial_amount:100,balance:100,title:"Долг с новыми условиями",interest_rate:18.5,minimum_payment:15,due_day:12,notes:"Уточнённый график"});
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM debt_payments WHERE debt_id='debt_test'").get().count,1);
+
    // Malformed cross-tenant reversal rows must not reduce another account's bucket net.
    // Drop only the insertion guard to model legacy/corrupt data; the view must remain safe.
    db.prepare("INSERT INTO debt_payments(id,user_id,debt_id,amount,paid_on,bucket_id) VALUES(?,?,?,?,?,?)")
@@ -129,11 +136,6 @@ test("base schema and every ordered D1 migration apply to a clean SQLite databas
     .run("obligation_reversal_cross_owner","u2","obligation_payment_cross_owner",5,"2026-11-27","Некорректная межпользовательская отмена");
    assert.equal(db.prepare("SELECT amount FROM obligation_payment_bucket_net WHERE user_id='u1' AND bucket_id='bucket_test'").get().amount,5);
 
-    // Editing debt terms must not rewrite principal, current balance or payment history.
-    db.prepare("UPDATE debts SET title=?,interest_rate=?,minimum_payment=?,due_day=?,notes=?,updated_at=datetime('now') WHERE id=? AND user_id=?").run("Долг с новыми условиями",18.5,15,12,"Уточнённый график","debt_test","u1");
-    const editedDebt=db.prepare("SELECT initial_amount,balance,title,interest_rate,minimum_payment,due_day,notes FROM debts WHERE id='debt_test'").get();
-    assert.deepEqual({...editedDebt},{initial_amount:100,balance:100,title:"Долг с новыми условиями",interest_rate:18.5,minimum_payment:15,due_day:12,notes:"Уточнённый график"});
-    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM debt_payments WHERE debt_id='debt_test'").get().count,1);
 
 
 
