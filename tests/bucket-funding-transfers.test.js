@@ -103,6 +103,15 @@ test("transfer idempotency keys reject retries whose operation payload changed",
 });
 
 
+test("funding transfer and reserve balance amounts round half cents consistently",()=>{
+ const transferSource=readFileSync(join(root,"functions/api/finance/transfers.js"),"utf8");
+ const reserveSource=readFileSync(join(root,"functions/api/finance/reserves.js"),"utf8");
+ assert.ok(transferSource.includes("amount=Math.round((Number(b.amount)+Number.EPSILON)*100)/100"));
+ assert.ok(reserveSource.includes("next=Math.round((current+delta+Number.EPSILON)*100)/100"));
+ assert.equal(Math.round((1.005+Number.EPSILON)*100)/100,1.01);
+ assert.equal(Math.round((10-1.005+Number.EPSILON)*100)/100,9.00);
+});
+
 test("funding transfer default dates use the account timezone rather than UTC",()=>{
  const source=readFileSync(join(root,"functions/api/finance/transfers.js"),"utf8");
  assert.ok(source.includes("import { dateInZone } from \"../../_lib/finance.js\";"));
