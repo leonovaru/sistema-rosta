@@ -1,4 +1,5 @@
 import { json, requireUser, readJson, newId } from "../../_lib/auth.js";
+import { dateInZone } from "../../_lib/finance.js";
 const DATE=/^\d{4}-\d{2}-\d{2}$/;
 const clean=(v,n)=>String(v||"").trim().slice(0,n);
 const validDate=v=>DATE.test(v)&&!Number.isNaN(Date.parse(v+"T12:00:00Z"))&&new Date(v+"T12:00:00Z").toISOString().slice(0,10)===v;
@@ -9,9 +10,11 @@ export async function onRequestGet({request,env}){
 }
 export async function onRequestPost({request,env}){
  const user=await requireUser(request,env);if(!user)return json({error:"Необходим вход"},401);
+ const settings=await env.DB.prepare("SELECT timezone FROM settings WHERE user_id=?").bind(user.id).first();
+ const today=dateInZone(settings?.timezone||"Europe/Moscow");
  const b=await readJson(request)||{},action=String(b.action||"");
  if(action==="create"){
-  const source=clean(b.source_bucket_id,100),type=String(b.target_type||""),target=clean(b.target_id,100),amount=Math.round(Number(b.amount)*100)/100,date=String(b.transferred_on||new Date().toISOString().slice(0,10)),note=clean(b.note,500),rid=clean(b.request_id,100);
+  const source=clean(b.source_bucket_id,100),type=String(b.target_type||""),target=clean(b.target_id,100),amount=Math.round(Number(b.amount)*100)/100,date=String(b.transferred_on||today),note=clean(b.note,500),rid=clean(b.request_id,100);
   if(!source||!target||!["goal","reserve"].includes(type)||!Number.isFinite(amount)||amount<=0||amount>100000000||!validDate(date)||rid.length<12)return json({error:"Проверь корзину, получателя, сумму, дату и идентификатор операции"},400);
   const prior=await env.DB.prepare("SELECT id,source_bucket_id,target_type,target_id,amount,transferred_on,note FROM bucket_funding_transfers WHERE user_id=? AND request_id=?").bind(user.id,rid).first();
   if(prior){if(prior.source_bucket_id!==source||prior.target_type!==type||prior.target_id!==target||Math.abs(Number(prior.amount)-amount)>0.0001||prior.transferred_on!==date||String(prior.note||"")!==note)return json({error:"Идентификатор уже использован для другой операции"},409);return json({ok:true,id:prior.id,idempotent:true});}
@@ -23,7 +26,7 @@ export async function onRequestPost({request,env}){
   return json({ok:true,id},201);
  }
  if(action==="reverse"){
-  const tid=clean(b.transfer_id,100),date=String(b.reversed_on||new Date().toISOString().slice(0,10)),reason=clean(b.reason,500),rid=clean(b.request_id,100);
+  const tid=clean(b.transfer_id,100),date=String(b.reversed_on||today),reason=clean(b.reason,500),rid=clean(b.request_id,100);
   if(!tid||!validDate(date)||reason.length<3||rid.length<12)return json({error:"Укажи перевод, дату, причину и идентификатор отмены"},400);
   const prior=await env.DB.prepare("SELECT id,transfer_id,reversed_on,reason FROM bucket_funding_transfer_reversals WHERE user_id=? AND request_id=?").bind(user.id,rid).first();
   if(prior){if(prior.transfer_id!==tid||prior.reversed_on!==date||prior.reason!==reason)return json({error:"Идентификатор уже использован для другой отмены"},409);return json({ok:true,id:prior.id,idempotent:true});}
