@@ -16,7 +16,7 @@ export async function onRequestPost({request,env}) {
   const user=await requireUser(request,env);
   if(!user)return json({error:"Необходим вход"},401);
   const body=await readJson(request)||{},projectId=String(body.project_id||"");
-  const project=await env.DB.prepare("SELECT p.*,c.name AS client_name,c.status AS client_status,d.title AS direction_title FROM projects p LEFT JOIN clients c ON c.id=p.client_id LEFT JOIN directions d ON d.id=p.direction_id WHERE p.id=? AND p.user_id=?").bind(projectId,user.id).first();
+  const project=await env.DB.prepare("SELECT p.*,c.name AS client_name,c.status AS client_status,d.title AS direction_title FROM projects p LEFT JOIN clients c ON c.id=p.client_id AND c.user_id=p.user_id LEFT JOIN directions d ON d.id=p.direction_id AND d.user_id=p.user_id WHERE p.id=? AND p.user_id=?").bind(projectId,user.id).first();
   if(!project)return json({error:"Проект не найден"},404);
   if(body.action==="save") {
     if(!isProjectPlanSaveAllowed(project))return json({error:"Нельзя добавлять задачи в завершённый или архивный проект либо проект закрытого клиента"},409);
