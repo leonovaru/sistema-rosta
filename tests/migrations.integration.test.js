@@ -146,6 +146,19 @@ test("base schema and every ordered D1 migration apply to a clean SQLite databas
    assert.equal(db.prepare("SELECT amount FROM bucket_funding_transfer_net WHERE user_id='u1' AND source_bucket_id='bucket_test'").get().amount,20);
    assert.equal(db.prepare("SELECT current_amount FROM cash_reserves WHERE id='reserve_cross_owner' AND user_id='u1'").get().current_amount,20);
 
+   // Goal funding caps must ignore malformed reversals owned by another tenant.
+   db.prepare("INSERT INTO financial_goals(id,user_id,title,target_amount,saved_amount) VALUES(?,?,?,?,?)")
+    .run("goal_cross_owner","u1","Цель для проверки",10,0);
+   db.prepare("INSERT INTO bucket_funding_transfers(id,user_id,source_bucket_id,target_type,target_id,amount,transferred_on,note,request_id) VALUES(?,?,?,?,?,?,?,?,?)")
+    .run("goal_transfer_cross_owner","u1","bucket_test","goal","goal_cross_owner",8,"2026-11-30","Тест лимита цели","goal-transfer-cross-owner-request");
+   db.exec("DROP TRIGGER trg_funding_reversal_validate");
+   db.prepare("INSERT INTO bucket_funding_transfer_reversals(id,user_id,transfer_id,amount,reversed_on,reason,request_id) VALUES(?,?,?,?,?,?,?)")
+    .run("goal_reversal_cross_owner","u2","goal_transfer_cross_owner",8,"2026-12-01","Некорректная межпользовательская отмена","goal-reversal-cross-owner-request");
+   assert.equal(db.prepare("SELECT amount FROM bucket_funding_transfer_net WHERE user_id='u1' AND source_bucket_id='bucket_test'").get().amount,28);
+   assert.throws(()=>db.prepare("INSERT INTO bucket_funding_transfers(id,user_id,source_bucket_id,target_type,target_id,amount,transferred_on,note,request_id) VALUES(?,?,?,?,?,?,?,?,?)")
+    .run("goal_transfer_over_cap","u1","bucket_test","goal","goal_cross_owner",5,"2026-12-02","Попытка превысить лимит","goal-transfer-over-cap-request"),/Перевод превысит целевую сумму цели/);
+   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM bucket_funding_transfers WHERE user_id='u1' AND target_type='goal' AND target_id='goal_cross_owner'").get().count,1);
+
 
 
 
