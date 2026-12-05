@@ -9,7 +9,6 @@ export function isValidRegistrationEmail(value) {
 }
 
 export function isBootstrapAuthorized(env, body) {
-  if (env.ALLOW_REGISTRATION === "true") return true;
   return typeof env.BOOTSTRAP_TOKEN === "string"
     && env.BOOTSTRAP_TOKEN.length >= 32
     && typeof body?.bootstrapToken === "string"
@@ -40,14 +39,13 @@ export async function onRequestPost({ request, env }) {
   const id = newId();
   const salt = crypto.randomUUID() + crypto.randomUUID();
   const passwordHash = await hashPassword(password, salt);
-  const allowMultiple = env.ALLOW_REGISTRATION === "true" ? 1 : 0;
 
   try {
     // The first user insert is conditional. Every dependent row is inserted
     // only if that exact user exists, preventing orphan rows during races.
     const results = await env.DB.batch([
-      env.DB.prepare("INSERT INTO users (id,email,password_hash,password_salt) SELECT ?,?,?,? WHERE ?=1 OR NOT EXISTS (SELECT 1 FROM users)")
-        .bind(id, email, passwordHash, salt, allowMultiple),
+      env.DB.prepare("INSERT INTO users (id,email,password_hash,password_salt) SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM users)")
+        .bind(id, email, passwordHash, salt),
       env.DB.prepare("INSERT INTO settings (user_id,monthly_target,timezone) SELECT ?,300000,'Europe/Moscow' WHERE EXISTS (SELECT 1 FROM users WHERE id=?)").bind(id, id),
       ...DIRECTIONS.map((title, i) => env.DB.prepare("INSERT INTO directions (id,user_id,title,sort_order) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM users WHERE id=?)").bind(newId(), id, title, i, id)),
       ...INCOME_BUCKETS.map(([title, percentage, type], i) => env.DB.prepare("INSERT INTO income_buckets (id,user_id,title,percentage,bucket_type,sort_order) SELECT ?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM users WHERE id=?)").bind(newId(), id, title, percentage, type, i, id))
