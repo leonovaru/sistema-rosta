@@ -93,6 +93,6 @@ test("funding transfer guards scope irregular-expense reversals to the same tena
   "trg_funding_transfer_allocation_delete"
  ];
  for(const name of expected) assert.match(migration,new RegExp("CREATE TRIGGER IF NOT EXISTS "+name));
- const joins=migration.match(/JOIN expenses e ON e\\.id=r\\.expense_id AND e\\.user_id=r\\.user_id/g)||[];
+ const joins=migration.match(/JOIN expenses e ON e\.id=r\.expense_id AND e\.user_id=r\.user_id/g)||[];
  assert.equal(joins.length,8);
 });
