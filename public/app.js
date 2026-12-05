@@ -140,14 +140,20 @@ document.querySelectorAll("[data-tab]").forEach(btn => btn.addEventListener("cli
   document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("active", x === btn));
   $("auth-submit").textContent = authMode === "login" ? "Войти" : "Создать аккаунт";
   $("password").autocomplete = authMode === "login" ? "current-password" : "new-password";
+  $("bootstrap-token-label").classList.toggle("hidden", authMode !== "register");
+  $("bootstrap-token").required = authMode === "register";
   $("auth-error").textContent = "";
 }));
 $("auth-form").addEventListener("submit", async e => {
   e.preventDefault(); $("auth-error").textContent = "";
   const payload = { email: $("email").value, password: $("password").value };
   try {
-    if (authMode === "register") await api("/api/auth/register", { method: "POST", body: JSON.stringify(payload) });
-    await api("/api/auth/login", { method: "POST", body: JSON.stringify(payload) });
+    if (authMode === "register") {
+      payload.bootstrapToken = $("bootstrap-token").value;
+      await api("/api/auth/register", { method: "POST", body: JSON.stringify(payload) });
+    }
+    await api("/api/auth/login", { method: "POST", body: JSON.stringify({ email: payload.email, password: payload.password }) });
+    $("bootstrap-token").value = "";
     await boot();
   } catch (err) { $("auth-error").textContent = err.message; }
 });
