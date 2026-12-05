@@ -1,5 +1,6 @@
 import { json, requireUser, readJson, newId } from "../_lib/auth.js";
 import { allocateIncome } from "../_lib/income-buckets.js";
+import { roundMoney } from "../_lib/finance.js";
 import { buildFinancialAttributionSnapshot } from "../_lib/financial-attribution.js";
 import { isClientSelectable, isProjectSelectable } from "../_lib/workspace-entity-availability.js";
 
@@ -31,7 +32,7 @@ export async function onRequestPost({ request, env }) {
   if (!user) return json({ error: "Необходим вход" }, 401);
   const body = await readJson(request);
   if (body?.action === "update") {
-    const id=String(body.id||"").trim(),amount=Number(body.amount),date=String(body.received_on||""),note=String(body.note||"").slice(0,500);
+    const id=String(body.id||"").trim(),amount=roundMoney(body.amount),date=String(body.received_on||""),note=String(body.note||"").slice(0,500);
     if(!id||!Number.isFinite(amount)||amount<=0||amount>100000000||!isValidIncomeDate(date)){return json({error:"Проверь сумму и дату поступления"},400);}
     const existing=await env.DB.prepare("SELECT id,amount FROM income_entries WHERE id=? AND user_id=?").bind(id,user.id).first();
     if(!existing)return json({error:"Поступление не найдено"},404);
@@ -55,7 +56,7 @@ export async function onRequestPost({ request, env }) {
     }
     return json({ok:true,id,allocations:next});
   }
-  const amount = Number(body?.amount);
+  const amount = roundMoney(body?.amount);
   const date = String(body?.received_on || new Date().toISOString().slice(0,10));
   const directionId = body?.direction_id ? String(body.direction_id) : null;
   if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) return json({ error: "Укажите корректную сумму" }, 400);
