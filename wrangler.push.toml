@@ -1,0 +1,11 @@
+name = "sistema-rosta-morning-push"
+main = "workers/morning-push/index.js"
+compatibility_date = "2026-11-15"
+
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sistema-rosta-db"
+database_id = "e349a723-7eae-4159-be7d-3aeab7108f36"

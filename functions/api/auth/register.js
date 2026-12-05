@@ -1,5 +1,20 @@
 import { json, newId, hashPassword } from "../../_lib/auth.js";
 
+const INCOME_BUCKETS = [
+  ["Жильё",30,"spending"],["Питание",20,"spending"],["Долги и обязательства",20,"spending"],["Капитал",10,"capital"],["Коты",5,"spending"],["Транспорт",5,"spending"],["Здоровье и уход",5,"spending"],["Свободные расходы",5,"spending"]
+];
+
+export function isValidRegistrationEmail(value) {
+  return typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+export function isBootstrapAuthorized(env, body) {
+  return typeof env.BOOTSTRAP_TOKEN === "string"
+    && env.BOOTSTRAP_TOKEN.length >= 32
+    && typeof body?.bootstrapToken === "string"
+    && body.bootstrapToken === env.BOOTSTRAP_TOKEN;
+}
+
 const DIRECTIONS = [
   "Операционный аудит бизнеса",
   "Google Таблицы и автоматизация",
@@ -15,33 +30,28 @@ export async function onRequestPost({ request, env }) {
   const body = await request.json().catch(() => null);
   const email = String(body?.email || "").trim().toLowerCase();
   const password = String(body?.password || "");
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) return json({ error: "Проверьте email" }, 400);
+  if (!isValidRegistrationEmail(email)) return json({ error: "Проверьте email" }, 400);
   if (password.length < 10 || password.length > 200) return json({ error: "Пароль должен содержать от 10 до 200 символов" }, 400);
-
-  // By default, only the first account can be created. Enable open registration
-  // deliberately for a future beta via the ALLOW_REGISTRATION Pages variable.
-  if (env.ALLOW_REGISTRATION !== "true") {
-    const count = await env.DB.prepare("SELECT COUNT(*) AS count FROM users").first();
-    if (Number(count?.count || 0) > 0) return json({ error: "Регистрация закрыта. Это личная версия приложения." }, 403);
+  if (!isBootstrapAuthorized(env, body)) {
+    return json({ error: "Первичная регистрация закрыта. Проверьте ключ доступа." }, 403);
   }
 
   const id = newId();
   const salt = crypto.randomUUID() + crypto.randomUUID();
   const passwordHash = await hashPassword(password, salt);
+
   try {
-    if (env.ALLOW_REGISTRATION === "true") {
-      await env.DB.batch([
-        env.DB.prepare("INSERT INTO users (id,email,password_hash,password_salt) VALUES (?,?,?,?)").bind(id, email, passwordHash, salt),
-        env.DB.prepare("INSERT INTO settings (user_id,monthly_target,timezone) VALUES (?,300000,'Europe/Moscow')").bind(id),
-        ...DIRECTIONS.map((title, i) => env.DB.prepare("INSERT INTO directions (id,user_id,title,sort_order) VALUES (?,?,?,?)").bind(newId(), id, title, i))
-      ]);
-    } else {
-      const results = await env.DB.batch([
-        env.DB.prepare("INSERT INTO users (id,email,password_hash,password_salt) SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM users)").bind(id, email, passwordHash, salt),
-        env.DB.prepare("INSERT INTO settings (user_id,monthly_target,timezone) VALUES (?,300000,'Europe/Moscow')").bind(id),
-        ...DIRECTIONS.map((title, i) => env.DB.prepare("INSERT INTO directions (id,user_id,title,sort_order) VALUES (?,?,?,?)").bind(newId(), id, title, i))
-      ]);
-      if (!results[0]?.meta?.changes) return json({ error: "Личный аккаунт уже создан. Регистрация закрыта." }, 403);
+    // The first user insert is conditional. Every dependent row is inserted
+    // only if that exact user exists, preventing orphan rows during races.
+    const results = await env.DB.batch([
+      env.DB.prepare("INSERT INTO users (id,email,password_hash,password_salt) SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM users)")
+        .bind(id, email, passwordHash, salt),
+      env.DB.prepare("INSERT INTO settings (user_id,monthly_target,timezone) SELECT ?,300000,'Europe/Moscow' WHERE EXISTS (SELECT 1 FROM users WHERE id=?)").bind(id, id),
+      ...DIRECTIONS.map((title, i) => env.DB.prepare("INSERT INTO directions (id,user_id,title,sort_order) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM users WHERE id=?)").bind(newId(), id, title, i, id)),
+      ...INCOME_BUCKETS.map(([title, percentage, type], i) => env.DB.prepare("INSERT INTO income_buckets (id,user_id,title,percentage,bucket_type,sort_order) SELECT ?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM users WHERE id=?)").bind(newId(), id, title, percentage, type, i, id))
+    ]);
+    if (!results[0]?.meta?.changes) {
+      return json({ error: "Личный аккаунт уже создан. Регистрация закрыта." }, 403);
     }
   } catch {
     return json({ error: "Не удалось создать аккаунт. Возможно, email уже зарегистрирован." }, 400);
