@@ -1,5 +1,5 @@
 import { json, requireUser, readJson, newId } from "../_lib/auth.js";
-import { addDays, addPeriod, dateInZone } from "../_lib/finance.js";
+import { addDays, addPeriod, dateInZone, roundMoney } from "../_lib/finance.js";
 import { detectRecurringExpenses } from "../_lib/recurring-expense-detection.js";
 import { buildFinancialAttributionSnapshot } from "../_lib/financial-attribution.js";
 import { isClientSelectable, isProjectSelectable } from "../_lib/workspace-entity-availability.js";
@@ -24,8 +24,10 @@ async function commitBucketSpend(write) {
   }
 }
 function validAmount(value) {
-  const amount=Number(value);
-  return Number.isFinite(amount)&&amount>0&&amount<=100000000?amount:null;
+  const raw=Number(value);
+  if(!Number.isFinite(raw)||raw<=0||raw>100000000)return null;
+  const amount=roundMoney(raw);
+  return amount>0?amount:null;
 }
 async function resolveBucket(env,userId,preferredTitle){
   return await env.DB.prepare("SELECT id,title FROM income_buckets WHERE user_id=? AND active=1 AND title=?").bind(userId,preferredTitle).first()
