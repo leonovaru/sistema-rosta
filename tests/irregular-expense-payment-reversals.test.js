@@ -57,3 +57,13 @@ test("legacy irregular payments without an unambiguous expense link or scheduled
   assert.throws(()=>db.prepare("INSERT INTO irregular_expense_payment_reversals(id,user_id,irregular_expense_payment_id,expense_id,amount,reversed_on,reason,request_id) VALUES(?,?,?,?,?,?,?,?)").run("r","u","legacy","e",60,"2026-11-12","Старая оплата","reverse-request-0001"),/Нельзя отменить оплату/);
  }finally{db.close();}
 });
+
+
+test("reversal API creates its own reversal id and scopes occurrence lookup to the authenticated user",()=>{
+ const source=readFileSync(join(root,"functions/api/finance/irregular-expenses.js"),"utf8");
+ const reverse=source.slice(source.indexOf('if(action==="reverse")'),source.indexOf('if(action==="delete")'));
+ assert.match(reverse,/const reversalId=newId\(\)/);
+ assert.match(reverse,/\.bind\(reversalId,user\.id,paymentId/);
+ assert.match(reverse,/return json\(\{ok:true,id:reversalId/);
+ assert.match(source,/WHERE irregular_expense_id=\\? AND user_id=\\? AND scheduled_due_date=\\?/);
+});
