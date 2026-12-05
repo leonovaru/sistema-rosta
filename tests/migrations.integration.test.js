@@ -112,6 +112,23 @@ test("base schema and every ordered D1 migration apply to a clean SQLite databas
    assert.throws(()=>db.prepare("INSERT INTO debt_payment_reversals(id,user_id,debt_payment_id,amount,reversed_on,reason) VALUES(?,?,?,?,?,?)").run("debt_reverse_duplicate","u1","bucket_debt_payment",30,"2026-11-23","Повторная отмена"),/UNIQUE constraint failed/);
    assert.equal(db.prepare("SELECT balance FROM debts WHERE id='debt_test'").get().balance,100);
    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM debt_payment_reversals WHERE debt_payment_id='bucket_debt_payment'").get().count,1);
+
+   // Malformed cross-tenant reversal rows must not reduce another account's bucket net.
+   // Drop only the insertion guard to model legacy/corrupt data; the view must remain safe.
+   db.prepare("INSERT INTO debt_payments(id,user_id,debt_id,amount,paid_on,bucket_id) VALUES(?,?,?,?,?,?)")
+    .run("debt_payment_cross_owner","u1","debt_test",10,"2026-11-24","bucket_test");
+   db.exec("DROP TRIGGER trg_debt_payment_reversal_before_insert");
+   db.prepare("INSERT INTO debt_payment_reversals(id,user_id,debt_payment_id,amount,reversed_on,reason) VALUES(?,?,?,?,?,?)")
+    .run("debt_reversal_cross_owner","u2","debt_payment_cross_owner",10,"2026-11-25","Некорректная межпользовательская отмена");
+   assert.equal(db.prepare("SELECT amount FROM debt_payment_bucket_net WHERE user_id='u1' AND bucket_id='bucket_test'").get().amount,10);
+
+   db.prepare("INSERT INTO obligation_payments(id,user_id,obligation_id,amount,paid_on,scheduled_due_date,bucket_id) VALUES(?,?,?,?,?,?,?)")
+    .run("obligation_payment_cross_owner","u1","obligation_test",5,"2026-11-26","2027-01-01","bucket_test");
+   db.exec("DROP TRIGGER trg_obligation_payment_reversal_before_insert");
+   db.prepare("INSERT INTO obligation_payment_reversals(id,user_id,obligation_payment_id,amount,reversed_on,reason) VALUES(?,?,?,?,?,?)")
+    .run("obligation_reversal_cross_owner","u2","obligation_payment_cross_owner",5,"2026-11-27","Некорректная межпользовательская отмена");
+   assert.equal(db.prepare("SELECT amount FROM obligation_payment_bucket_net WHERE user_id='u1' AND bucket_id='bucket_test'").get().amount,5);
+
     // Editing debt terms must not rewrite principal, current balance or payment history.
     db.prepare("UPDATE debts SET title=?,interest_rate=?,minimum_payment=?,due_day=?,notes=?,updated_at=datetime('now') WHERE id=? AND user_id=?").run("Долг с новыми условиями",18.5,15,12,"Уточнённый график","debt_test","u1");
     const editedDebt=db.prepare("SELECT initial_amount,balance,title,interest_rate,minimum_payment,due_day,notes FROM debts WHERE id='debt_test'").get();
