@@ -104,3 +104,11 @@ test("goal funding cap subtracts only same-owner transfer reversals",()=>{
  assert.match(migration,/t\.user_id=NEW\.user_id AND t\.target_type='goal'/);
  assert.match(migration,/DROP TRIGGER IF EXISTS trg_funding_transfer_goal_cap/);
 });
+
+
+test("debt payment bucket net view scopes reversals to the source payment owner",()=>{
+ const migration=source("migrations/0087_scope_debt_payment_net_view.sql");
+ assert.match(migration,/JOIN debt_payments rp ON rp\.id=r\.debt_payment_id AND rp\.user_id=r\.user_id/);
+ assert.match(migration,/WHERE rp\.user_id=p\.user_id AND rp\.bucket_id=p\.bucket_id/);
+ assert.match(migration,/DROP VIEW IF EXISTS debt_payment_bucket_net/);
+});
