@@ -149,3 +149,36 @@ test("base schema and every ordered D1 migration apply to a clean SQLite databas
 
  }finally{db.close();}
 });
+
+
+test("two-account task listing never exposes a foreign direction label",()=>{
+ const db=new DatabaseSync(":memory:");
+ try{
+  db.exec(readFileSync(join(root,"schema.sql"),"utf8"));
+  const migrations=readdirSync(join(root,"migrations"))
+   .filter(name=>/^[0-9]+_.+\\.sql$/.test(name))
+   .sort((a,b)=>a.localeCompare(b));
+  for(const name of migrations)db.exec(readFileSync(join(root,"migrations",name),"utf8"));
+  db.prepare("INSERT INTO users(id,email,password_hash,password_salt) VALUES(?,?,?,?)").run("tenant_a","a@example.test","hash","salt");
+  db.prepare("INSERT INTO users(id,email,password_hash,password_salt) VALUES(?,?,?,?)").run("tenant_b","b@example.test","hash","salt");
+  db.prepare("INSERT INTO directions(id,user_id,title) VALUES(?,?,?)").run("direction_b","tenant_b","Private direction B");
+  // Deliberately malformed cross-tenant relation: the FK accepts a globally valid ID,
+  // while the row itself remains owned by tenant A.
+  db.prepare("INSERT INTO tasks(id,user_id,direction_id,title) VALUES(?,?,?,?)").run("task_a","tenant_a","direction_b","Task A");
+  const rows=db.prepare(`
+   SELECT t.id,t.title,d.title AS direction_title
+   FROM tasks t
+   LEFT JOIN directions d ON d.id=t.direction_id AND d.user_id=t.user_id
+   WHERE t.user_id=?
+  `).all("tenant_a");
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].id,"task_a");
+  assert.equal(rows[0].direction_title,null);
+  const unsafe=db.prepare(`
+   SELECT t.id,d.title AS direction_title
+   FROM tasks t LEFT JOIN directions d ON d.id=t.direction_id
+   WHERE t.user_id=?
+  `).all("tenant_a");
+  assert.equal(unsafe[0].direction_title,"Private direction B");
+ }finally{db.close();}
+});
