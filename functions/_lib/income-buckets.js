@@ -32,7 +32,8 @@ export function calculateBucketBalances(buckets, allocations, expenses, transfer
     const allocated = allocations.filter(row => row.bucket_id === bucket.id).reduce((sum, row) => sum + Number(row.amount || 0), 0);
     const spent = expenses.filter(row => row.bucket_id === bucket.id).reduce((sum, row) => sum + Number(row.amount || 0), 0);
     const transferred = transfers.filter(row => row.source_bucket_id === bucket.id).reduce((sum, row) => sum + Number(row.amount || 0), 0);
-    return { ...bucket, allocated: roundMoney(allocated), spent: roundMoney(spent), transferred: roundMoney(transferred), balance: roundMoney(allocated - spent - transferred) };
+    const allocatedAmount=roundMoney(allocated),spentAmount=roundMoney(spent),transferredAmount=roundMoney(transferred);
+    return { ...bucket, allocated: allocatedAmount, spent: spentAmount, transferred: transferredAmount, balance: roundMoney(allocatedAmount - spentAmount - transferredAmount) };
   });
 }
 
