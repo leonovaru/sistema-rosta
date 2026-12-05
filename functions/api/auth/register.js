@@ -5,7 +5,7 @@ const INCOME_BUCKETS = [
 ];
 
 export function isValidRegistrationEmail(value) {
-  return typeof value === "string" && value.length <= 254 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
+  return typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
 export function isBootstrapAuthorized(env, body) {
