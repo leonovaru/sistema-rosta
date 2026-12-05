@@ -1,4 +1,4 @@
--- Per-email and per-IP login throttling. The identifier is a SHA-256 hash;
+-- Per email + source IP pair login throttling. The identifier is a SHA-256 hash;
 -- raw email addresses and IP addresses are never stored in this table.
 CREATE TABLE IF NOT EXISTS auth_login_attempts (
   identifier_hash TEXT PRIMARY KEY,
