@@ -24,7 +24,7 @@ export async function onRequestGet({ request, env }) {
       p.title AS project_title,p.status AS project_status,pc.status AS project_client_status,
       a.title AS life_area_title, pt.title AS parent_task_title
     FROM tasks t
-    LEFT JOIN directions d ON d.id=t.direction_id
+    LEFT JOIN directions d ON d.id=t.direction_id AND d.user_id=t.user_id
     LEFT JOIN clients c ON c.id=t.client_id AND c.user_id=t.user_id
     LEFT JOIN projects p ON p.id=t.project_id AND p.user_id=t.user_id
     LEFT JOIN clients pc ON pc.id=p.client_id AND pc.user_id=p.user_id
