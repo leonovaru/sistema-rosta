@@ -10,7 +10,7 @@
 1. Применить миграцию `0035_push_notifications.sql` к той же D1 базе, которая используется Pages-приложением.
 2. Локально выполнить `npm run push:keys` (Node.js). Скрипт сгенерирует пару VAPID P-256 и выведет `PUSH_VAPID_PUBLIC_KEY`, `VAPID_PUBLIC_KEY` и `VAPID_PRIVATE_KEY`. Публичный ключ нужен Pages и Worker; приватный — только как Worker Secret. Не публиковать приватный ключ и не добавлять его в репозиторий.
 3. В Pages project variables добавить `PUSH_VAPID_PUBLIC_KEY`.
-4. В `wrangler.push.toml` заменить placeholder database ID на фактический ID D1. Убедиться, что `database_name` и `database_id` указывают на ту же базу, что подключена к Pages. ID намеренно не придумывается и не извлекается из репозитория.
+4. Проверить D1 binding в `wrangler.push.toml`: сейчас там уже указаны `database_name = "sistema-rosta-db"` и фактический ID `e349a723-7eae-4159-be7d-3aeab7108f36`. Убедиться, что Pages binding `DB` подключён к этой же базе. Не заменять ID на другой и не использовать базу Решай360.
 5. Создать отдельный Worker и добавить в него секреты. Команды выполняются из корня репозитория:
    - `npx wrangler secret put VAPID_PUBLIC_KEY --config wrangler.push.toml`
    - `npx wrangler secret put VAPID_PRIVATE_KEY --config wrangler.push.toml`
