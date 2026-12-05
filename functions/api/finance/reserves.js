@@ -19,7 +19,7 @@ export async function onRequestPost({request,env}){
   if(prior){if(prior.reserve_id!==id||prior.transaction_type!==transactionType||Math.abs(Number(prior.amount)-amount)>0.0001||String(prior.note||"")!==note)return json({error:"Идентификатор уже использован для другой операции"},409);return json({ok:true,transaction_id:prior.id,idempotent:true});}
   const reserve=await env.DB.prepare("SELECT id,current_amount,target_amount FROM cash_reserves WHERE id=? AND user_id=? AND active=1").bind(id,user.id).first();
   if(!reserve)return json({error:"Активный резерв не найден"},404);
-  const current=Number(reserve.current_amount||0),delta=action==="contribution"?amount:-amount,next=Math.round((current+delta)*100)/100;
+  const current=Number(reserve.current_amount||0),delta=action==="contribution"?amount:-amount,next=Math.round((current+delta+Number.EPSILON)*100)/100;
   if(next<0)return json({error:"Сумма снятия превышает накопленный остаток"},400);
   if(next>Number(reserve.target_amount))return json({error:"Пополнение превысит целевую сумму резерва"},400);
   const transactionId=newId();
