@@ -1,6 +1,5 @@
 import { json, hashPassword, sha256 } from "../../_lib/auth.js";
 
-const LOGIN_WINDOW_MINUTES = 15;
 const MAX_LOGIN_ATTEMPTS = 10;
 
 export async function onRequestPost({ request, env }) {
@@ -11,7 +10,7 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Неверный email или пароль" }, 401);
   }
 
-  // Store only a hash of the normalized email and source IP.
+  // Store only a hash of the normalized email + source IP pair.
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const identifierHash = await sha256(email + ":" + ip);
   await env.DB.prepare(
