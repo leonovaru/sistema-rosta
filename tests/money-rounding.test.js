@@ -33,7 +33,9 @@ test("bucket balances return cent-normalized totals",()=>{
 test("income and expense endpoints use shared cent normalization before ledger writes",()=>{
  const income=readFileSync(new URL("../functions/api/income.js",import.meta.url),"utf8");
  const finance=readFileSync(new URL("../functions/api/finance.js",import.meta.url),"utf8");
+ const irregular=readFileSync(new URL("../functions/api/finance/irregular-expenses.js",import.meta.url),"utf8");
  assert.ok(income.includes("amount=roundMoney(body.amount)"));
  assert.ok(income.includes("const amount = roundMoney(body?.amount)"));
  assert.ok(finance.includes("const amount=roundMoney(raw)"));
+ assert.ok(irregular.includes("amount=roundMoney(b.amount)"));
 });
