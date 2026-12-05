@@ -204,7 +204,7 @@ export async function onRequestPost({request,env}){
   env.DB.prepare("SELECT p.id,p.title,p.client_id,p.direction_id,p.description,p.expected_result,p.deadline,p.status,c.status AS client_status FROM projects p LEFT JOIN clients c ON c.id=p.client_id AND c.user_id=p.user_id WHERE p.user_id=? AND p.status NOT IN ('done','archived')").bind(user.id).all(),
   env.DB.prepare("SELECT id,title,description FROM life_areas WHERE user_id=? ORDER BY title").bind(user.id).all(),
   env.DB.prepare("SELECT t.id,t.title,t.description,t.status,t.priority,t.project_id,t.client_id,t.direction_id,t.life_area_id,t.due_date,t.parent_task_id,t.estimated_minutes FROM tasks t LEFT JOIN projects p ON p.id=t.project_id AND p.user_id=t.user_id LEFT JOIN clients c ON c.id=t.client_id AND c.user_id=t.user_id LEFT JOIN clients pc ON pc.id=p.client_id AND pc.user_id=p.user_id WHERE t.user_id=? AND t.status!='done' AND (p.id IS NULL OR p.status NOT IN ('done','archived')) AND (c.id IS NULL OR c.status!='closed') AND (pc.id IS NULL OR pc.status!='closed') ORDER BY t.created_at DESC LIMIT 200").bind(user.id).all(),
-  env.DB.prepare("SELECT s.task_id,s.title,s.status FROM task_steps s JOIN tasks t ON t.id=s.task_id WHERE s.user_id=? AND t.status!='done' ORDER BY s.sort_order LIMIT 400").bind(user.id).all()
+  env.DB.prepare("SELECT s.task_id,s.title,s.status FROM task_steps s JOIN tasks t ON t.id=s.task_id AND t.user_id=s.user_id WHERE s.user_id=? AND t.status!='done' ORDER BY s.sort_order LIMIT 400").bind(user.id).all()
  ]);
  const today=localDate(settings?.timezone||"Europe/Moscow");
  const projectContext=buildProjectContext(projects.results,existingTasks.results,existingSteps.results);
