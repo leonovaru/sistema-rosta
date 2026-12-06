@@ -1585,7 +1585,7 @@ $("make-day-plan").addEventListener("click", async () => {
   button.disabled = true; button.textContent = "Составляю план…";
   try {
     const capacity = Number($("planner-capacity").value);
-    await api("/api/settings", { method:"PUT", body:JSON.stringify({ monthly_target:userSettings.monthly_target || 300000, timezone:userSettings.timezone || "Europe/Moscow", daily_capacity_minutes:capacity, daily_planning_buffer_percent:Number(userSettings.daily_planning_buffer_percent??10), planning_mode:userSettings.planning_mode||"standard" }) });
+    await api("/api/settings", { method:"PUT", body:JSON.stringify({ monthly_target:userSettings.monthly_target || 300000, timezone:userSettings.timezone || "Europe/Moscow", daily_capacity_minutes:capacity, daily_planning_buffer_percent:Number($("planning-buffer-percent").value), planning_mode:$("planning-mode").value }) });
     const data = await api("/api/planner/day", { method:"POST", body:JSON.stringify({ available_minutes:capacity }) });
     currentDayPlan = data.plan; $("planner-date").textContent = data.date; renderDayPlan(); await loadWeeklyWorkload();
   } catch (err) { alert(err.message); }
