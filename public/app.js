@@ -1565,6 +1565,7 @@ function renderWorkCapacitySettings() {
   const days=Array.isArray(userSettings.working_days)?userSettings.working_days:[];
   document.querySelectorAll("[data-workday]").forEach(el=>{el.checked=days.includes(Number(el.dataset.workday));});
   if(userSettings.daily_capacity_minutes)$("weekly-capacity").value=String(userSettings.daily_capacity_minutes);
+   $("planning-buffer-percent").value=String(userSettings.daily_planning_buffer_percent??10);
   $("work-capacity-status").textContent=userSettings.work_capacity_configured?"График сохранён. В оценке учитываются календарные события, кроме сна и рабочих блоков.":"График ещё не настроен — оценка перегрузки отключена.";
 }
 $("save-work-capacity").addEventListener("click",async()=>{
@@ -1572,7 +1573,7 @@ $("save-work-capacity").addEventListener("click",async()=>{
   if(!days.length){$("work-capacity-status").textContent="Выбери хотя бы один рабочий день.";return;}
   button.disabled=true;button.textContent="Сохраняю…";
   try{
-    await api("/api/settings",{method:"PUT",body:JSON.stringify({monthly_target:userSettings.monthly_target||300000,timezone:userSettings.timezone||"Europe/Moscow",daily_capacity_minutes:Number($("weekly-capacity").value),working_days:days})});
+    await api("/api/settings",{method:"PUT",body:JSON.stringify({monthly_target:userSettings.monthly_target||300000,timezone:userSettings.timezone||"Europe/Moscow",daily_capacity_minutes:Number($("weekly-capacity").value),daily_planning_buffer_percent:Number($("planning-buffer-percent").value),working_days:days})});
     const {settings}=await api("/api/settings");userSettings=settings||userSettings;renderWorkCapacitySettings();await loadWorkspace();await loadWeeklyWorkload();
     $("work-capacity-status").textContent="Рабочий график сохранён.";
   }catch(err){$("work-capacity-status").textContent=err.message;}
@@ -1583,7 +1584,7 @@ $("make-day-plan").addEventListener("click", async () => {
   button.disabled = true; button.textContent = "Составляю план…";
   try {
     const capacity = Number($("planner-capacity").value);
-    await api("/api/settings", { method:"PUT", body:JSON.stringify({ monthly_target:userSettings.monthly_target || 300000, timezone:userSettings.timezone || "Europe/Moscow", daily_capacity_minutes:capacity }) });
+    await api("/api/settings", { method:"PUT", body:JSON.stringify({ monthly_target:userSettings.monthly_target || 300000, timezone:userSettings.timezone || "Europe/Moscow", daily_capacity_minutes:capacity, daily_planning_buffer_percent:Number(userSettings.daily_planning_buffer_percent??10) }) });
     const data = await api("/api/planner/day", { method:"POST", body:JSON.stringify({ available_minutes:capacity }) });
     currentDayPlan = data.plan; $("planner-date").textContent = data.date; renderDayPlan(); await loadWeeklyWorkload();
   } catch (err) { alert(err.message); }
