@@ -8,3 +8,8 @@ export function calculatePlanningCapacity({grossCapacityMinutes=0,calendarBusyMi
  const buffer=Math.min(raw,configuredBuffer);
  return {gross_capacity_minutes:gross,calendar_busy_minutes:busy,completed_work_minutes:completed,available_before_buffer_minutes:raw,buffer_percent:percent,protected_buffer_minutes:buffer,plannable_minutes:Math.max(0,raw-buffer)};
 }
+
+export function applyPlanningMode(dailyCapacityMinutes=0,mode="standard") {
+ const capacity=Math.max(0,Math.round(Number(dailyCapacityMinutes)||0));
+ return mode==="gentle"?Math.floor(capacity*0.6):capacity;
+}
