@@ -27,7 +27,7 @@ test("base schema and every ordered D1 migration apply to a clean SQLite databas
   assert.ok(planningModeColumn,"missing optional gentle planning mode");
   assert.equal(String(planningModeColumn.dflt_value),"'standard'");
   const tables=db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(row=>row.name);
-  for(const name of ["task_time_entries","daily_task_allocations","daily_block_logs","planned_cashflow_realizations","planned_cashflows","clients","projects","deals"]){
+  for(const name of ["task_time_entries","daily_task_allocations","daily_block_logs","planned_cashflow_realizations","planned_cashflows","clients","projects","deals","weekly_planning_reviews"]){
    assert.ok(tables.includes(name),`missing table ${name}`);
   }
   const triggers=db.prepare("SELECT name FROM sqlite_master WHERE type='trigger'").all().map(row=>row.name);
