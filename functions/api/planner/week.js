@@ -44,7 +44,7 @@ export async function onRequestGet({request,env}){
   env.DB.prepare("SELECT id,title,event_type,start_at,end_at,status,repeat_rule,repeat_until FROM calendar_events WHERE user_id=? AND status!='cancelled' AND ((start_at < ? AND end_at > ?) OR (repeat_rule!='none' AND start_at < ? AND repeat_until >= ?)) ORDER BY start_at").bind(user.id,addDays(today,1)+"T00:00",addDays(today,-29)+"T00:00",addDays(today,1)+"T00:00",addDays(today,-29)).all(),
   env.DB.prepare("SELECT l.block_date,l.start_time,l.end_time,l.planned_minutes,l.actual_minutes,l.status,CASE WHEN t.project_id IS NOT NULL THEN 'project:'||t.project_id WHEN t.life_area_id IS NOT NULL THEN 'life:'||t.life_area_id WHEN COALESCE(t.direction_id,p.direction_id,c.direction_id) IS NOT NULL THEN 'direction:'||COALESCE(t.direction_id,p.direction_id,c.direction_id) ELSE 'unassigned' END AS area_key,COALESCE(p.title,la.title,d.title,'Не распределено') AS area_title,CASE WHEN t.project_id IS NOT NULL THEN 'project' WHEN t.life_area_id IS NOT NULL THEN 'personal' WHEN COALESCE(t.direction_id,p.direction_id,c.direction_id) IS NOT NULL THEN 'income' ELSE 'unassigned' END AS area_type FROM daily_block_logs l JOIN tasks t ON t.id=l.task_id AND t.user_id=l.user_id LEFT JOIN projects p ON p.id=t.project_id AND p.user_id=t.user_id LEFT JOIN clients c ON c.id=t.client_id AND c.user_id=t.user_id LEFT JOIN directions d ON d.id=COALESCE(t.direction_id,p.direction_id,c.direction_id) AND d.user_id=t.user_id LEFT JOIN life_areas la ON la.id=t.life_area_id AND la.user_id=t.user_id WHERE l.user_id=? AND l.block_date>=? AND l.block_date<? ORDER BY l.block_date").bind(user.id,addDays(today,-29),today).all()
  ]);
- const reviewRow=await env.DB.prepare("SELECT week_start,selected_focus,reflection,updated_at FROM weekly_planning_reviews WHERE user_id=? AND week_start=?").bind(user.id,today).first();
+ const reviewRow=await env.DB.prepare("SELECT week_start,selected_focus,reflection,focus_type,focus_id,updated_at FROM weekly_planning_reviews WHERE user_id=? AND week_start=?").bind(user.id,today).first();
  const events=expandRecurringEvents(calendarRows.results,today+"T00:00",endExclusive+"T00:00");
  const calendarDays=calculateCalendarBusyByDay(events,today,7,workingDays);
  const configured=Number(settings?.work_capacity_configured)===1&&workingDays.length>0&&Number(settings?.daily_capacity_minutes)>0;
@@ -67,7 +67,7 @@ export async function onRequestGet({request,env}){
  const calibratedDays=toCalibratedAdjustmentDays(week.calibrated_load);
  week.calibrated_adjustment_proposals=buildWeeklyAdjustmentProposals(calibratedDays,taskRows.results);
 
- week.review=reviewRow||{week_start:today,selected_focus:"balanced",reflection:"",updated_at:null};
+ week.review=reviewRow||{week_start:today,selected_focus:"balanced",reflection:"",focus_type:null,focus_id:null,updated_at:null};
   week.focus_scenarios=buildWeeklyFocusScenarios(week.area_balance,week.days);
   week.focus_scenarios.sort((a,b)=>Number(b.id===week.review.selected_focus)-Number(a.id===week.review.selected_focus));
  week.attention_scenarios=buildWeeklyAttentionScenarios(week.days);
