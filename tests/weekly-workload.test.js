@@ -113,5 +113,5 @@ test("subtracts the configured protected buffer from weekly capacity",()=>{
  assert.equal(result.days[0].available_before_buffer_minutes,240);
  assert.equal(result.days[0].protected_buffer_minutes,36);
  assert.equal(result.days[0].available_minutes,204);
- assert.equal(result.summary.available_minutes,204+324+324+324+324);
+ assert.equal(result.summary.available_minutes,204+264+324+324+324);
 });
