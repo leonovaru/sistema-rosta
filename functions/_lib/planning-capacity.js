@@ -13,3 +13,10 @@ export function applyPlanningMode(dailyCapacityMinutes=0,mode="standard") {
  const capacity=Math.max(0,Math.round(Number(dailyCapacityMinutes)||0));
  return mode==="gentle"?Math.floor(capacity*0.6):capacity;
 }
+
+export function additionalOverloadMinutes(currentPlannedMinutes=0,proposedPlannedMinutes=0,availableMinutes=0) {
+ const available=Math.max(0,Number(availableMinutes)||0);
+ const previous=Math.max(0,(Number(currentPlannedMinutes)||0)-available);
+ const proposed=Math.max(0,(Number(proposedPlannedMinutes)||0)-available);
+ return Math.max(0,proposed-previous);
+}
