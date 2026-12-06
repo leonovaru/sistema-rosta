@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { normalizeWeeklyReview } from "../functions/_lib/weekly-review.js";
 
 test("normalizes a valid weekly focus and trims reflection",()=>{
- assert.deepEqual(normalizeWeeklyReview({selected_focus:"income",reflection:"  Продолжить работу над предложением  "}),{ok:true,selected_focus:"income",reflection:"Продолжить работу над предложением"});
+ assert.deepEqual(normalizeWeeklyReview({selected_focus:"income",reflection:"  Продолжить работу над предложением  "}),{ok:true,selected_focus:"income",reflection:"Продолжить работу над предложением",focus_type:null,focus_id:null});
 });
 test("defaults an empty review to balanced focus",()=>{
- assert.deepEqual(normalizeWeeklyReview({}),{ok:true,selected_focus:"balanced",reflection:""});
+ assert.deepEqual(normalizeWeeklyReview({}),{ok:true,selected_focus:"balanced",reflection:"",focus_type:null,focus_id:null});
 });
 test("rejects unknown focus and non-text reflection",()=>{
  assert.equal(normalizeWeeklyReview({selected_focus:"unknown"}).ok,false);
