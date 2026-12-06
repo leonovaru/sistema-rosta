@@ -1525,7 +1525,7 @@ async function loadWeeklyWorkload(){
  const [data,targetData]=await Promise.all([api("/api/planner/week?focus_minutes="+encodeURIComponent(dailyBlockPreferences.focus)+"&break_minutes="+encodeURIComponent(dailyBlockPreferences.rest)+"&start_time="+encodeURIComponent(dailyBlockPreferences.start)+"&prep_before_minutes="+encodeURIComponent(dailyBlockPreferences.prep)+"&buffer_after_minutes="+encodeURIComponent(dailyBlockPreferences.after)),api("/api/planner/targets")]),week=data.week,s=week.summary;
  estimateAccuracyData=week.estimate_accuracy||null;renderHistoricalEstimateSuggestion();
  const dayNames=["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
- const summary=[["Ёмкость недели",week.configured?duration(s.gross_capacity_minutes):"не настроена"],["Занято календарём",week.configured?duration(s.calendar_busy_minutes):"—"],["Доступно для задач",week.configured?duration(s.available_minutes):"—"],["Защищённый резерв",week.configured?duration(week.days.reduce((sum,d)=>sum+(d.protected_buffer_minutes||0),0)):"—"],["Задачи со сроком",s.tasks_with_deadline_count+" · "+duration(s.estimated_task_minutes)],["Фактически учтено",duration(week.actual_time?.tracked_minutes||0)+" · "+(week.actual_time?.sessions||0)+" сессий"],["Просрочено",s.overdue_task_count],["Без оценки",s.unestimated_task_count]];
+ const summary=[["Режим",week.planning_mode==="gentle"?"Бережный · 60%":"Обычный"],["Ёмкость недели",week.configured?duration(s.gross_capacity_minutes):"не настроена"],["Занято календарём",week.configured?duration(s.calendar_busy_minutes):"—"],["Доступно для задач",week.configured?duration(s.available_minutes):"—"],["Защищённый резерв",week.configured?duration(week.days.reduce((sum,d)=>sum+(d.protected_buffer_minutes||0),0)):"—"],["Задачи со сроком",s.tasks_with_deadline_count+" · "+duration(s.estimated_task_minutes)],["Фактически учтено",duration(week.actual_time?.tracked_minutes||0)+" · "+(week.actual_time?.sessions||0)+" сессий"],["Просрочено",s.overdue_task_count],["Без оценки",s.unestimated_task_count]];
  const metrics=summary.map(([label,value])=>'<article><span>'+label+'</span><b>'+value+'</b></article>').join("");
  const days=week.days.filter(d=>d.working_day).map(d=>{const date=new Date(d.date+"T12:00:00Z"),label=dayNames[date.getUTCDay()]+" · "+date.toLocaleDateString("ru-RU",{day:"numeric",month:"short"});return '<div class="weekly-day '+(d.overloaded?'overloaded':'')+'"><div><b>'+label+'</b><small>Календарь: '+duration(d.calendar_busy_minutes)+' · резерв: '+duration(d.protected_buffer_minutes||0)+' · задачи: '+duration(d.planned_task_minutes)+'</small><small>'+d.tasks.map(t=>escapeHtml(t.title)+' (' +duration(t.minutes)+' · '+escapeHtml(t.priority_label||"Средний")+', '+escapeHtml(t.cognitive_load_label||"Умеренная концентрация")+')').join(' · ')+'</small></div><span>Доступно: '+duration(d.available_minutes)+'</span><span>Задач: '+d.task_count+'</span>'+(d.overloaded?'<strong>Перегрузка</strong>':'')+'</div>';}).join("");
  const warning=week.configured?(s.over_capacity?'<p class="weekly-warning">Оценённая работа со сроком превышает доступную недельную ёмкость на '+duration(Math.abs(s.remaining_minutes))+'. Нужно перенести сроки, пересмотреть объём или увеличить доступность — не пытаться вместить всё.</p>':'<p class="fine">Оценка учитывает выбранные рабочие дни и занятость календаря. Свободное время не считается автоматически обязательством работать.</p>'):'<p class="weekly-warning">Сначала сохрани рабочие дни и доступное время выше — тогда появится расчёт ёмкости и перегрузки.</p>';
@@ -1566,6 +1566,7 @@ function renderWorkCapacitySettings() {
   document.querySelectorAll("[data-workday]").forEach(el=>{el.checked=days.includes(Number(el.dataset.workday));});
   if(userSettings.daily_capacity_minutes)$("weekly-capacity").value=String(userSettings.daily_capacity_minutes);
    $("planning-buffer-percent").value=String(userSettings.daily_planning_buffer_percent??10);
+   $("planning-mode").value=userSettings.planning_mode==="gentle"?"gentle":"standard";
   $("work-capacity-status").textContent=userSettings.work_capacity_configured?"График сохранён. В оценке учитываются календарные события, кроме сна и рабочих блоков.":"График ещё не настроен — оценка перегрузки отключена.";
 }
 $("save-work-capacity").addEventListener("click",async()=>{
@@ -1573,7 +1574,7 @@ $("save-work-capacity").addEventListener("click",async()=>{
   if(!days.length){$("work-capacity-status").textContent="Выбери хотя бы один рабочий день.";return;}
   button.disabled=true;button.textContent="Сохраняю…";
   try{
-    await api("/api/settings",{method:"PUT",body:JSON.stringify({monthly_target:userSettings.monthly_target||300000,timezone:userSettings.timezone||"Europe/Moscow",daily_capacity_minutes:Number($("weekly-capacity").value),daily_planning_buffer_percent:Number($("planning-buffer-percent").value),working_days:days})});
+    await api("/api/settings",{method:"PUT",body:JSON.stringify({monthly_target:userSettings.monthly_target||300000,timezone:userSettings.timezone||"Europe/Moscow",daily_capacity_minutes:Number($("weekly-capacity").value),daily_planning_buffer_percent:Number($("planning-buffer-percent").value),planning_mode:$("planning-mode").value,working_days:days})});
     const {settings}=await api("/api/settings");userSettings=settings||userSettings;renderWorkCapacitySettings();await loadWorkspace();await loadWeeklyWorkload();
     $("work-capacity-status").textContent="Рабочий график сохранён.";
   }catch(err){$("work-capacity-status").textContent=err.message;}
@@ -1584,7 +1585,7 @@ $("make-day-plan").addEventListener("click", async () => {
   button.disabled = true; button.textContent = "Составляю план…";
   try {
     const capacity = Number($("planner-capacity").value);
-    await api("/api/settings", { method:"PUT", body:JSON.stringify({ monthly_target:userSettings.monthly_target || 300000, timezone:userSettings.timezone || "Europe/Moscow", daily_capacity_minutes:capacity, daily_planning_buffer_percent:Number(userSettings.daily_planning_buffer_percent??10) }) });
+    await api("/api/settings", { method:"PUT", body:JSON.stringify({ monthly_target:userSettings.monthly_target || 300000, timezone:userSettings.timezone || "Europe/Moscow", daily_capacity_minutes:capacity, daily_planning_buffer_percent:Number(userSettings.daily_planning_buffer_percent??10), planning_mode:userSettings.planning_mode||"standard" }) });
     const data = await api("/api/planner/day", { method:"POST", body:JSON.stringify({ available_minutes:capacity }) });
     currentDayPlan = data.plan; $("planner-date").textContent = data.date; renderDayPlan(); await loadWeeklyWorkload();
   } catch (err) { alert(err.message); }
