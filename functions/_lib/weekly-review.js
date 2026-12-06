@@ -11,3 +11,15 @@ export function normalizeWeeklyReview(input={}) {
  if(reflection.length>1000)return {ok:false,error:"Заметка должна быть не длиннее 1000 символов"};
  return {ok:true,selected_focus:focus,reflection,focus_type:focusType,focus_id:focusId};
 }
+
+export function taskMatchesWeeklyFocus(task={},review={}) {
+ const type=review.focus_type||null,id=review.focus_id||null;
+ if(type&&id){
+  if(type==="direction")return String(task.direction_id||"")===String(id);
+  if(type==="project")return String(task.project_id||"")===String(id);
+  if(type==="life_area")return String(task.life_area_id||"")===String(id);
+ }
+ if(review.selected_focus==="income")return Boolean(task.direction_id);
+ if(review.selected_focus==="life")return Boolean(task.life_area_id);
+ return false;
+}
