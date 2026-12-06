@@ -6,7 +6,7 @@ import { buildWeeklyWorkload } from "../../_lib/weekly-workload.js";
 import { validateDailyTaskMove } from "../../_lib/daily-task-move-validation.js";
 import { buildDailyBlockPlans } from "../../_lib/daily-block-plans.js";
 import { isTaskAvailableForPlanning } from "../../_lib/task-planning-availability.js";
-import { applyPlanningMode } from "../../_lib/planning-capacity.js";
+import { applyPlanningMode, additionalOverloadMinutes } from "../../_lib/planning-capacity.js";
 function addDays(date,days){const value=new Date(date+"T12:00:00Z");value.setUTCDate(value.getUTCDate()+days);return value.toISOString().slice(0,10);}
 function localDate(timeZone){const parts=new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const values=Object.fromEntries(parts.map(part=>[part.type,part.value]));return values.year+"-"+values.month+"-"+values.day;}
 export async function onRequestGet({request,env}){
@@ -77,8 +77,9 @@ export async function onRequestPut({request,env}){
  const affectedDates=new Set(normalized.flatMap(item=>item.rows.map(row=>row.date)));
  for(const date of affectedDates){
   const before=baseWeek.days.find(day=>day.date===date),after=proposedWeek.days.find(day=>day.date===date);
-  if(after&&after.planned_task_minutes>after.available_minutes&&after.planned_task_minutes>(before?.planned_task_minutes||0)){
-   return json({error:"На "+date+" назначение превысит доступное время после защищённого резерва на "+(after.planned_task_minutes-after.available_minutes)+" мин. Измени распределение или резерв."},409);
+  const additional=after?additionalOverloadMinutes(before?.planned_task_minutes||0,after.planned_task_minutes,after.available_minutes):0;
+  if(additional>0){
+   return json({error:"На "+date+" новое назначение увеличит перегрузку сверх защищённой ёмкости ещё на "+additional+" мин. Измени распределение или резерв."},409);
   }
  }
  const statements=[];
