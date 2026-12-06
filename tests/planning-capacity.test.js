@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculatePlanningCapacity, applyPlanningMode } from "../functions/_lib/planning-capacity.js";
+import { calculatePlanningCapacity, applyPlanningMode, additionalOverloadMinutes } from "../functions/_lib/planning-capacity.js";
 
 test("uses ten percent buffer with a fifteen-minute minimum",()=>{
  const result=calculatePlanningCapacity({grossCapacityMinutes:360,bufferPercent:10});
@@ -32,4 +32,11 @@ test("gentle mode reduces planning capacity to sixty percent without changing st
  assert.equal(applyPlanningMode(360,"standard"),360);
  assert.equal(applyPlanningMode(360,"gentle"),216);
  assert.equal(applyPlanningMode(121,"gentle"),72);
+});
+
+test("reports only the increase over an already existing overload",()=>{
+ assert.equal(additionalOverloadMinutes(150,160,100),10);
+ assert.equal(additionalOverloadMinutes(150,140,100),0);
+ assert.equal(additionalOverloadMinutes(80,120,100),20);
+ assert.equal(additionalOverloadMinutes(80,90,100),0);
 });
