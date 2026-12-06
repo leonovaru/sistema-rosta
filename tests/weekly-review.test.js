@@ -16,3 +16,9 @@ test("limits reflection to one thousand characters",()=>{
  assert.equal(normalizeWeeklyReview({reflection:"x".repeat(1001)}).ok,false);
  assert.equal(normalizeWeeklyReview({reflection:"x".repeat(1000)}).ok,true);
 });
+
+test("accepts a complete focus target and rejects partial or unknown targets",()=>{
+ assert.deepEqual(normalizeWeeklyReview({focus_type:"project",focus_id:"p1"}),{ok:true,selected_focus:"balanced",reflection:"",focus_type:"project",focus_id:"p1"});
+ assert.equal(normalizeWeeklyReview({focus_type:"project"}).ok,false);
+ assert.equal(normalizeWeeklyReview({focus_type:"unknown",focus_id:"x"}).ok,false);
+});
