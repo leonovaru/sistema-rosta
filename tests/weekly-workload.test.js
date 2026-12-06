@@ -107,3 +107,11 @@ test("subtracts recorded actual time after an in-progress task is returned to to
  assert.equal(result.summary.estimated_task_minutes,75);
  assert.equal(result.days[0].planned_task_minutes,75);
 });
+
+test("subtracts the configured protected buffer from weekly capacity",()=>{
+ const result=buildWeeklyWorkload({...base,tasks:[],bufferPercent:10});
+ assert.equal(result.days[0].available_before_buffer_minutes,240);
+ assert.equal(result.days[0].protected_buffer_minutes,36);
+ assert.equal(result.days[0].available_minutes,204);
+ assert.equal(result.summary.available_minutes,204+264+324+324+324);
+});

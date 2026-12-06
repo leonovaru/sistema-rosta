@@ -19,8 +19,17 @@ test("base schema and every ordered D1 migration apply to a clean SQLite databas
    try{db.exec(readFileSync(join(root,"migrations",name),"utf8"));}
    catch(error){throw new Error(`Migration ${name} failed: ${error.message}`);}
   }
+  const settingsColumns=db.prepare("PRAGMA table_info(settings)").all();
+  const planningBufferColumn=settingsColumns.find(column=>column.name==="daily_planning_buffer_percent");
+  assert.ok(planningBufferColumn,"missing configurable daily planning buffer");
+  assert.equal(String(planningBufferColumn.dflt_value),"10");
+  const planningModeColumn=settingsColumns.find(column=>column.name==="planning_mode");
+  assert.ok(planningModeColumn,"missing optional gentle planning mode");
+  assert.equal(String(planningModeColumn.dflt_value),"'standard'");
+  const reviewColumns=db.prepare("PRAGMA table_info(weekly_planning_reviews)").all().map(column=>column.name);
+  assert.ok(reviewColumns.includes("focus_type")&&reviewColumns.includes("focus_id"),"weekly review focus target columns missing");
   const tables=db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(row=>row.name);
-  for(const name of ["task_time_entries","daily_task_allocations","daily_block_logs","planned_cashflow_realizations","planned_cashflows","clients","projects","deals"]){
+  for(const name of ["task_time_entries","daily_task_allocations","daily_block_logs","planned_cashflow_realizations","planned_cashflows","clients","projects","deals","weekly_planning_reviews"]){
    assert.ok(tables.includes(name),`missing table ${name}`);
   }
   const triggers=db.prepare("SELECT name FROM sqlite_master WHERE type='trigger'").all().map(row=>row.name);

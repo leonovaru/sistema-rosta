@@ -2,9 +2,9 @@ name: Validate
 
 on:
   push:
-    branches: [main, feature/clients-projects-life-areas]
+    branches: [main, 'feature/**']
   pull_request:
-    branches: [main]
+    branches: [main, 'feature/**']
 
 jobs:
   syntax:
