@@ -116,8 +116,8 @@ export async function onRequestPost({ request, env }) {
   const capacityBreakdown=calculatePlanningCapacity({grossCapacityMinutes:dailyCapacity,completedWorkMinutes:workDoneMinutes,calendarBusyMinutes:Math.max(0,dailyCapacity-freeAfterCalendar),bufferPercent:settings?.daily_planning_buffer_percent??10});
   const capacity=Math.min(capacityBreakdown.plannable_minutes,remainingWorkCapacity,freeAfterCalendar);
   const tasksResult = await env.DB.prepare(`
-    SELECT t.id,t.title,t.description,t.status,t.priority,t.due_date,t.estimated_minutes,t.actual_minutes,t.direction_id,d.title AS direction_title,d.target_month AS direction_target
-    FROM tasks t LEFT JOIN directions d ON d.id=t.direction_id AND d.user_id=t.user_id
+    SELECT t.id,t.title,t.description,t.status,t.priority,t.due_date,t.estimated_minutes,t.actual_minutes,COALESCE(t.direction_id,p.direction_id,c.direction_id) AS direction_id,t.project_id,t.life_area_id,d.title AS direction_title,d.target_month AS direction_target
+    FROM tasks t LEFT JOIN projects p ON p.id=t.project_id AND p.user_id=t.user_id LEFT JOIN clients c ON c.id=t.client_id AND c.user_id=t.user_id LEFT JOIN directions d ON d.id=COALESCE(t.direction_id,p.direction_id,c.direction_id) AND d.user_id=t.user_id
     WHERE t.user_id=? AND t.status IN ('todo','doing') AND (t.due_date IS NULL OR t.due_date<=?)
     ORDER BY CASE t.status WHEN 'doing' THEN 0 ELSE 1 END,t.due_date IS NULL,t.due_date,
       CASE t.priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END
