@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculatePlanningCapacity } from "../functions/_lib/planning-capacity.js";
+import { calculatePlanningCapacity, applyPlanningMode } from "../functions/_lib/planning-capacity.js";
 
 test("uses ten percent buffer with a fifteen-minute minimum",()=>{
  const result=calculatePlanningCapacity({grossCapacityMinutes:360,bufferPercent:10});
@@ -26,4 +26,10 @@ test("never protects more time than remains available",()=>{
 test("zero percent disables the buffer and percentage is bounded",()=>{
  assert.equal(calculatePlanningCapacity({grossCapacityMinutes:360,bufferPercent:0}).plannable_minutes,360);
  assert.equal(calculatePlanningCapacity({grossCapacityMinutes:360,bufferPercent:90}).buffer_percent,25);
+});
+
+test("gentle mode reduces planning capacity to sixty percent without changing standard mode",()=>{
+ assert.equal(applyPlanningMode(360,"standard"),360);
+ assert.equal(applyPlanningMode(360,"gentle"),216);
+ assert.equal(applyPlanningMode(121,"gentle"),72);
 });
