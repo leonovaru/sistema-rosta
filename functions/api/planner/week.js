@@ -46,7 +46,7 @@ export async function onRequestGet({request,env}){
  const events=expandRecurringEvents(calendarRows.results,today+"T00:00",endExclusive+"T00:00");
  const calendarDays=calculateCalendarBusyByDay(events,today,7,workingDays);
  const configured=Number(settings?.work_capacity_configured)===1&&workingDays.length>0&&Number(settings?.daily_capacity_minutes)>0;
- const week=buildWeeklyWorkload({today,workingDays,dailyCapacityMinutes:settings?.daily_capacity_minutes,configured,calendarDays,calendarEvents:events,tasks:taskRows.results,targets:targetRows.results});
+ const week=buildWeeklyWorkload({today,workingDays,dailyCapacityMinutes:settings?.daily_capacity_minutes,configured,calendarDays,calendarEvents:events,tasks:taskRows.results,targets:targetRows.results,bufferPercent:settings?.daily_planning_buffer_percent??10});
  applySavedDailyTaskAllocations(week,allocationRows.results,taskRows.results);
  week.daily_assignment_repairs=buildDailyAssignmentRepairs(week,allocationRows.results,taskRows.results);
  week.daily_block_logs=blockLogRows.results;
