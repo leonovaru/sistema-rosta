@@ -3,6 +3,7 @@ import { expandRecurringEvents, createSleepCalendarEvents } from "../../_lib/cal
 import { mergeMinuteIntervals, intersectMinuteIntervals, allocateTaskSlots } from "../../_lib/planner-scheduling.js";
 import { taskTimeIntervalsForLocalDay, calculateUnionWorkMinutes } from "../../_lib/work-time-overlap.js";
 import { orderPlannerTasks, normalizePlannerItems, calibrateTaskEstimates } from "../../_lib/planner-priorities.js";
+import { calculatePlanningCapacity } from "../../_lib/planning-capacity.js";
 
 function localDate(timeZone) {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year:"numeric", month:"2-digit", day:"2-digit" }).formatToParts(new Date());
@@ -51,7 +52,7 @@ export async function onRequestPost({ request, env }) {
   const user = await requireUser(request, env);
   if (!user) return json({ error: "Необходим вход" }, 401);
   const body = await readJson(request) || {};
-  const settings = await env.DB.prepare("SELECT monthly_target,timezone,daily_capacity_minutes FROM settings WHERE user_id=?").bind(user.id).first();
+  const settings = await env.DB.prepare("SELECT monthly_target,timezone,daily_capacity_minutes,daily_planning_buffer_percent FROM settings WHERE user_id=?").bind(user.id).first();
   const timezone = settings?.timezone || "Europe/Moscow";
   const today = localDate(timezone);
   const date = String(body.date || today);
@@ -109,7 +110,8 @@ export async function onRequestPost({ request, env }) {
   const workDoneMinutes=calculateUnionWorkMinutes(workIntervals,trackedIntervals);
   const remainingWorkCapacity=Math.max(0,dailyCapacity-workDoneMinutes);
   const freeAfterCalendar=schedulingIntervals.reduce((sum,interval)=>sum+interval.end-interval.start,0);
-  const capacity=Math.min(remainingWorkCapacity,freeAfterCalendar);
+  const capacityBreakdown=calculatePlanningCapacity({grossCapacityMinutes:dailyCapacity,completedWorkMinutes:workDoneMinutes,calendarBusyMinutes:Math.max(0,dailyCapacity-freeAfterCalendar),bufferPercent:settings?.daily_planning_buffer_percent??10});
+  const capacity=Math.min(capacityBreakdown.plannable_minutes,remainingWorkCapacity,freeAfterCalendar);
   const tasksResult = await env.DB.prepare(`
     SELECT t.id,t.title,t.description,t.status,t.priority,t.due_date,t.estimated_minutes,t.actual_minutes,t.direction_id,d.title AS direction_title,d.target_month AS direction_target
     FROM tasks t LEFT JOIN directions d ON d.id=t.direction_id AND d.user_id=t.user_id
@@ -131,7 +133,7 @@ export async function onRequestPost({ request, env }) {
   const remaining = Math.max(0,monthlyTarget-actual);
   const dailyPace = remaining / Math.max(1,daysInMonth-day+1);
   const directionRows = await env.DB.prepare("SELECT title,target_month FROM directions WHERE user_id=? AND active=1 ORDER BY sort_order").bind(user.id).all();
-  const context = { date, available_minutes:capacity, daily_capacity_minutes:dailyCapacity, work_already_done_minutes:workDoneMinutes, current_local_time:clock.hour+":"+clock.minute, available_intervals:schedulingIntervals.map(interval=>({start:localDateTime(today,interval.start),end:localDateTime(today,interval.end)})), calendar_events:calendarEvents, monthly_target:monthlyTarget, actual_month:actual, remaining_to_target:remaining, required_daily_income_pace:Math.round(dailyPace), days_left_including_today:daysInMonth-day+1, directions:directionRows.results, tasks };
+  const context = { date, available_minutes:capacity, daily_capacity_minutes:dailyCapacity, work_already_done_minutes:workDoneMinutes, protected_buffer_minutes:capacityBreakdown.protected_buffer_minutes, current_local_time:clock.hour+":"+clock.minute, available_intervals:schedulingIntervals.map(interval=>({start:localDateTime(today,interval.start),end:localDateTime(today,interval.end)})), calendar_events:calendarEvents, monthly_target:monthlyTarget, actual_month:actual, remaining_to_target:remaining, required_daily_income_pace:Math.round(dailyPace), days_left_including_today:daysInMonth-day+1, directions:directionRows.results, tasks };
   let plan = fallbackPlan(tasks,capacity);
   let source = "algorithm";
   if (env.AI) {
@@ -161,6 +163,8 @@ export async function onRequestPost({ request, env }) {
   plan.daily_capacity_minutes = dailyCapacity;
   plan.available_minutes = capacity;
   plan.work_already_done_minutes = workDoneMinutes;
+  plan.protected_buffer_minutes = capacityBreakdown.protected_buffer_minutes;
+  plan.available_before_buffer_minutes = capacityBreakdown.available_before_buffer_minutes;
   plan.calendar_busy_minutes_remaining = busyFutureMinutes;
   const id = newId();
   await env.DB.prepare(`INSERT INTO daily_plans (id,user_id,plan_date,available_minutes,plan_json,updated_at)
