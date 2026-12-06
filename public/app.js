@@ -1333,9 +1333,18 @@ function renderTasks() {
     } catch (err) { alert(err.message); button.disabled = false; button.textContent = task.delegated_result ? "Подготовить заново с ИИ" : "Поручить ИИ"; }
   }));
   document.querySelectorAll("[data-plan-task]").forEach(button => button.addEventListener("click", async () => {
-    button.disabled = true; button.textContent = "Составляю план…";
-    try { await api("/api/tasks/plan", { method: "POST", body: JSON.stringify({ task_id: button.dataset.planTask }) }); await loadTasks(); }
-    catch (err) { alert(err.message); button.disabled = false; button.textContent = "Повторить план"; }
+    const hadExistingPlan=button.textContent.trim()==="Обновить план";
+    button.disabled=true;button.textContent="Составляю черновик…";
+    try{
+      const result=await api("/api/tasks/plan",{method:"POST",body:JSON.stringify({task_id:button.dataset.planTask})});
+      const steps=result.proposal?.steps||[];
+      const details=steps.map((step,index)=>(index+1)+". "+step.title+" — "+duration(step.estimated_minutes)).join("\n");
+      if(confirm("ИИ подготовил черновик плана:\n\n"+details+"\n\nТекущий план останется без изменений, пока ты не подтвердишь замену. При подтверждении отметки выполнения старых этапов не сохранятся. Применить новый план?")){
+        await api("/api/tasks/plan",{method:"PUT",body:JSON.stringify({task_id:button.dataset.planTask,steps})});
+        await loadTasks();
+      }
+    }catch(err){alert(err.message);}
+    finally{button.disabled=false;button.textContent=hadExistingPlan?"Обновить план":"Разбить на этапы с ИИ";}
   }));
   document.querySelectorAll("[data-task-step]").forEach(input => input.addEventListener("change", async () => {
     try { await api("/api/tasks/steps", { method: "PATCH", body: JSON.stringify({ id: input.dataset.taskStep, status: input.checked ? "done" : "todo" }) }); await loadTasks(); await rebuildDayPlanIfToday(); }
