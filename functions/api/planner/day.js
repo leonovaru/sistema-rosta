@@ -4,6 +4,7 @@ import { mergeMinuteIntervals, intersectMinuteIntervals, allocateTaskSlots } fro
 import { taskTimeIntervalsForLocalDay, calculateUnionWorkMinutes } from "../../_lib/work-time-overlap.js";
 import { orderPlannerTasks, normalizePlannerItems, calibrateTaskEstimates } from "../../_lib/planner-priorities.js";
 import { calculatePlanningCapacity, applyPlanningMode } from "../../_lib/planning-capacity.js";
+import { taskMatchesWeeklyFocus } from "../../_lib/weekly-review.js";
 
 function localDate(timeZone) {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year:"numeric", month:"2-digit", day:"2-digit" }).formatToParts(new Date());
@@ -19,13 +20,13 @@ function parseJson(value) {
   const clean = value.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   try { return JSON.parse(clean); } catch { return null; }
 }
-function fallbackPlan(tasks, capacity) {
+function fallbackPlan(tasks, capacity, weeklyReview={}) {
   const priority = { high: 3, medium: 2, low: 1 };
   const sorted = [...tasks].sort((a,b) => {
     const overdueA = a.due_date && a.due_date < a.today ? 1 : 0;
     const overdueB = b.due_date && b.due_date < b.today ? 1 : 0;
     return Number(b.status === "doing")-Number(a.status === "doing") || overdueB-overdueA || priority[b.priority]-priority[a.priority] ||
-      (a.due_date || "9999").localeCompare(b.due_date || "9999");
+      (a.due_date || "9999").localeCompare(b.due_date || "9999") || Number(taskMatchesWeeklyFocus(b,weeklyReview))-Number(taskMatchesWeeklyFocus(a,weeklyReview));
   });
   let used = 0;
   const selected = [];
@@ -56,6 +57,7 @@ export async function onRequestPost({ request, env }) {
   const timezone = settings?.timezone || "Europe/Moscow";
   const today = localDate(timezone);
   const date = String(body.date || today);
+  const weeklyReview = await env.DB.prepare("SELECT selected_focus,focus_type,focus_id FROM weekly_planning_reviews WHERE user_id=? AND week_start=?").bind(user.id,today).first() || {selected_focus:"balanced",focus_type:null,focus_id:null};
   if (date !== today) return json({ error: "План можно сформировать только на текущий день" }, 400);
   const baseDailyCapacity = Math.round(Number(body.available_minutes ?? settings?.daily_capacity_minutes ?? 360));
   if (!Number.isInteger(baseDailyCapacity) || baseDailyCapacity < 30 || baseDailyCapacity > 960) return json({ error: "Доступное время должно быть от 30 до 960 минут" }, 400);
@@ -134,14 +136,14 @@ export async function onRequestPost({ request, env }) {
   const remaining = Math.max(0,monthlyTarget-actual);
   const dailyPace = remaining / Math.max(1,daysInMonth-day+1);
   const directionRows = await env.DB.prepare("SELECT title,target_month FROM directions WHERE user_id=? AND active=1 ORDER BY sort_order").bind(user.id).all();
-  const context = { date, available_minutes:capacity, daily_capacity_minutes:dailyCapacity, base_daily_capacity_minutes:baseDailyCapacity, planning_mode:settings?.planning_mode||"standard", work_already_done_minutes:workDoneMinutes, protected_buffer_minutes:capacityBreakdown.protected_buffer_minutes, current_local_time:clock.hour+":"+clock.minute, available_intervals:schedulingIntervals.map(interval=>({start:localDateTime(today,interval.start),end:localDateTime(today,interval.end)})), calendar_events:calendarEvents, monthly_target:monthlyTarget, actual_month:actual, remaining_to_target:remaining, required_daily_income_pace:Math.round(dailyPace), days_left_including_today:daysInMonth-day+1, directions:directionRows.results, tasks };
-  let plan = fallbackPlan(tasks,capacity);
+  const context = { date, available_minutes:capacity, daily_capacity_minutes:dailyCapacity, base_daily_capacity_minutes:baseDailyCapacity, planning_mode:settings?.planning_mode||"standard", work_already_done_minutes:workDoneMinutes, protected_buffer_minutes:capacityBreakdown.protected_buffer_minutes, current_local_time:clock.hour+":"+clock.minute, available_intervals:schedulingIntervals.map(interval=>({start:localDateTime(today,interval.start),end:localDateTime(today,interval.end)})), calendar_events:calendarEvents, monthly_target:monthlyTarget, actual_month:actual, remaining_to_target:remaining, required_daily_income_pace:Math.round(dailyPace), days_left_including_today:daysInMonth-day+1, directions:directionRows.results, weekly_focus:weeklyReview, tasks };
+  let plan = fallbackPlan(tasks,capacity,weeklyReview);
   let source = "algorithm";
   if (env.AI) {
     try {
       const response = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
         messages: [
-          { role:"system", content:"Ты персональный операционный директор. Составь реалистичный план на сегодня на русском. Учитывай просроченные и близкие сроки, высокий приоритет, длительность, задачи которые двигают выручку и финансовый разрыв до месячной цели. Не выдумывай задачи и не включай завершённые. Не превышай доступное время после вычета календарных событий и уже отработанных часов. Уважай сон, дорогу, встречи и личное время. Выбирай 3–7 задач, если хватает задач и времени; оставляй резерв. Для каждой задачи верни существующий task_id, minutes (не больше оценки более чем на 25%, если оценка задана), reason (коротко и конкретно). Не обещай гарантированный доход. Верни только JSON: {headline:string,focus:string,items:[{task_id:string,minutes:integer,reason:string}],total_minutes:integer,reserve_minutes:integer}. Если задач нет, верни пустой items и объясни это." },
+          { role:"system", content:"Ты персональный операционный директор. Составь реалистичный план на сегодня на русском. Учитывай просроченные и близкие сроки, высокий приоритет, длительность, задачи которые двигают выручку и финансовый разрыв до месячной цели. После срочности и высокого приоритета учитывай сохранённый недельный фокус и привязанную к нему сферу; не ставь фокус выше обязательных сроков. Не выдумывай задачи и не включай завершённые. Не превышай доступное время после вычета календарных событий и уже отработанных часов. Уважай сон, дорогу, встречи и личное время. Выбирай 3–7 задач, если хватает задач и времени; оставляй резерв. Для каждой задачи верни существующий task_id, minutes (не больше оценки более чем на 25%, если оценка задана), reason (коротко и конкретно). Не обещай гарантированный доход. Верни только JSON: {headline:string,focus:string,items:[{task_id:string,minutes:integer,reason:string}],total_minutes:integer,reserve_minutes:integer}. Если задач нет, верни пустой items и объясни это." },
           { role:"user", content:JSON.stringify(context) }
         ],
         max_tokens:1000,
@@ -164,6 +166,7 @@ export async function onRequestPost({ request, env }) {
   plan.daily_capacity_minutes = dailyCapacity;
   plan.base_daily_capacity_minutes = baseDailyCapacity;
   plan.planning_mode = settings?.planning_mode||"standard";
+  plan.weekly_focus = weeklyReview;
   plan.available_minutes = capacity;
   plan.work_already_done_minutes = workDoneMinutes;
   plan.protected_buffer_minutes = capacityBreakdown.protected_buffer_minutes;
