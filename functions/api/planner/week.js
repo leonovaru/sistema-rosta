@@ -27,7 +27,7 @@ function addDays(date,days){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.g
 export async function onRequestGet({request,env}){
  const user=await requireUser(request,env);
  if(!user)return json({error:"Необходим вход"},401);
- const settings=await env.DB.prepare("SELECT timezone,daily_capacity_minutes,work_capacity_configured,working_days_json FROM settings WHERE user_id=?").bind(user.id).first();
+ const settings=await env.DB.prepare("SELECT timezone,daily_capacity_minutes,work_capacity_configured,working_days_json,daily_planning_buffer_percent FROM settings WHERE user_id=?").bind(user.id).first();
  const timezone=settings?.timezone||"Europe/Moscow",today=localDate(timezone),end=addDays(today,6),endExclusive=addDays(end,1);
  let workingDays=[];try{workingDays=JSON.parse(settings?.working_days_json||"[]");}catch{}
  const [calendarRows,taskRows,targetRows,timeRows,completedRows,rhythmTimeRows,sleepRows,allocationRows,blockLogRows,executionHistoryRows,calendarHistoryRows]=await Promise.all([
