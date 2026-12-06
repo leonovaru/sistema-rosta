@@ -1,6 +1,6 @@
 import { json, requireUser, readJson, newId } from "../../_lib/auth.js";
+import { normalizeWeeklyReview } from "../../_lib/weekly-review.js";
 
-const FOCUSES=new Set(["balanced","income","life","reduce_load"]);
 function localDate(timeZone){
  const parts=new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
  const values=Object.fromEntries(parts.map(part=>[part.type,part.value]));
@@ -26,11 +26,11 @@ export async function onRequestPut({request,env}){
  if(!user)return json({error:"Необходим вход"},401);
  const body=await readJson(request)||{},settings=await env.DB.prepare("SELECT timezone FROM settings WHERE user_id=?").bind(user.id).first();
  const today=localDate(settings?.timezone||"Europe/Moscow"),weekStart=String(body.week_start||today);
- const focus=String(body.selected_focus||"balanced"),reflection=String(body.reflection||"").trim();
+ const normalized=normalizeWeeklyReview(body);
  if(weekStart!==today)return json({error:"Можно сохранить обзор только для текущего недельного периода"},400);
- if(!FOCUSES.has(focus))return json({error:"Выберите допустимый фокус следующего периода"},400);
- if(reflection.length>1000)return json({error:"Заметка должна быть не длиннее 1000 символов"},400);
- await env.DB.prepare("INSERT INTO weekly_planning_reviews (id,user_id,week_start,selected_focus,reflection,updated_at) VALUES (?,?,?,?,?,datetime('now')) ON CONFLICT(user_id,week_start) DO UPDATE SET selected_focus=excluded.selected_focus,reflection=excluded.reflection,updated_at=datetime('now')").bind(newId(),user.id,weekStart,focus,reflection).run();
+ if(!normalized.ok)return json({error:normalized.error},400);
+ const {selected_focus,reflection}=normalized;
+ await env.DB.prepare("INSERT INTO weekly_planning_reviews (id,user_id,week_start,selected_focus,reflection,updated_at) VALUES (?,?,?,?,?,datetime('now')) ON CONFLICT(user_id,week_start) DO UPDATE SET selected_focus=excluded.selected_focus,reflection=excluded.reflection,updated_at=datetime('now')").bind(newId(),user.id,weekStart,selected_focus,reflection).run();
  const review=await env.DB.prepare("SELECT week_start,selected_focus,reflection,updated_at FROM weekly_planning_reviews WHERE user_id=? AND week_start=?").bind(user.id,weekStart).first();
  return json({ok:true,review});
 }
