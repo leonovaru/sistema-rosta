@@ -51,7 +51,9 @@ test("financial reversal aggregates cannot mix rows across account owners",()=>{
 test("planner task and weekly history joins keep direction labels tenant-scoped",()=>{
  const day=source("functions/api/planner/day.js");
  const week=source("functions/api/planner/week.js");
- assert.match(day,/LEFT JOIN directions d ON d\.id=t\.direction_id AND d\.user_id=t\.user_id/);
+ assert.match(day,/LEFT JOIN directions d ON d\.id=COALESCE\(t\.direction_id,p\.direction_id,c\.direction_id\) AND d\.user_id=t\.user_id/);
+ assert.match(day,/LEFT JOIN projects p ON p\.id=t\.project_id AND p\.user_id=t\.user_id/);
+ assert.match(day,/LEFT JOIN clients c ON c\.id=t\.client_id AND c\.user_id=t\.user_id/);
  assert.equal((week.match(/LEFT JOIN directions d ON d\.id=COALESCE\(t\.direction_id,p\.direction_id,c\.direction_id\) AND d\.user_id=t\.user_id/g)||[]).length,3);
  assert.match(week,/LEFT JOIN directions d ON d\.id=COALESCE\(t\.direction_id,p\.direction_id\) AND d\.user_id=t\.user_id/);
 });
