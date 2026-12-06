@@ -6,6 +6,7 @@ import { buildWeeklyWorkload } from "../../_lib/weekly-workload.js";
 import { validateDailyTaskMove } from "../../_lib/daily-task-move-validation.js";
 import { buildDailyBlockPlans } from "../../_lib/daily-block-plans.js";
 import { isTaskAvailableForPlanning } from "../../_lib/task-planning-availability.js";
+import { applyPlanningMode } from "../../_lib/planning-capacity.js";
 function addDays(date,days){const value=new Date(date+"T12:00:00Z");value.setUTCDate(value.getUTCDate()+days);return value.toISOString().slice(0,10);}
 function localDate(timeZone){const parts=new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const values=Object.fromEntries(parts.map(part=>[part.type,part.value]));return values.year+"-"+values.month+"-"+values.day;}
 export async function onRequestGet({request,env}){
@@ -19,7 +20,7 @@ export async function onRequestPut({request,env}){
  const user=await requireUser(request,env);if(!user)return json({error:"Необходим вход"},401);
  const body=await readJson(request)||{},schedules=body.schedules,move=body.move||null;
  if(!Array.isArray(schedules)||!schedules.length||schedules.length>50)return json({error:"Передан некорректный список назначений"},400);
- const settings=await env.DB.prepare("SELECT timezone,working_days_json,work_capacity_configured,daily_capacity_minutes,daily_planning_buffer_percent FROM settings WHERE user_id=?").bind(user.id).first();
+ const settings=await env.DB.prepare("SELECT timezone,working_days_json,work_capacity_configured,daily_capacity_minutes,daily_planning_buffer_percent,planning_mode FROM settings WHERE user_id=?").bind(user.id).first();
  const today=localDate(settings?.timezone||"Europe/Moscow"),weekEnd=addDays(today,6);
  let workingDays=[];try{workingDays=JSON.parse(settings?.working_days_json||"[]").map(Number);}catch{}
  if(Number(settings?.work_capacity_configured)!==1||!workingDays.length||Number(settings?.daily_capacity_minutes)<=0)return json({error:"Сначала настройте рабочие дни и дневную ёмкость"},400);
@@ -47,7 +48,8 @@ export async function onRequestPut({request,env}){
  const calendarRows=await env.DB.prepare("SELECT id,title,event_type,start_at,end_at,actual_start_at,actual_end_at,status,repeat_rule,repeat_until FROM calendar_events WHERE user_id=? AND status!='cancelled' AND ((start_at < ? AND end_at > ?) OR (repeat_rule!='none' AND start_at < ? AND repeat_until >= ?)) ORDER BY start_at").bind(user.id,addDays(weekEnd,1)+"T00:00",today+"T00:00",addDays(weekEnd,1)+"T00:00",today).all();
  const events=expandRecurringEvents(calendarRows.results,today+"T00:00",addDays(weekEnd,1)+"T00:00");
  const calendarDays=calculateCalendarBusyByDay(events,today,7,workingDays);
- const makeWeek=()=>buildWeeklyWorkload({today,workingDays,dailyCapacityMinutes:settings?.daily_capacity_minutes,configured:true,calendarDays,calendarEvents:events,tasks:allTasks.results,targets:[],bufferPercent:settings?.daily_planning_buffer_percent??10});
+ const effectiveDailyCapacity=applyPlanningMode(settings?.daily_capacity_minutes,settings?.planning_mode||"standard");
+ const makeWeek=()=>buildWeeklyWorkload({today,workingDays,dailyCapacityMinutes:effectiveDailyCapacity,configured:true,calendarDays,calendarEvents:events,tasks:allTasks.results,targets:[],bufferPercent:settings?.daily_planning_buffer_percent??10});
  const existingRows=await env.DB.prepare("SELECT task_id,allocation_date,minutes FROM daily_task_allocations WHERE user_id=? AND allocation_date>=? AND allocation_date<=?").bind(user.id,today,weekEnd).all();
  const baseWeek=makeWeek();
  applySavedDailyTaskAllocations(baseWeek,existingRows.results,allTasks.results);
