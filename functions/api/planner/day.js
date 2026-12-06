@@ -3,7 +3,7 @@ import { expandRecurringEvents, createSleepCalendarEvents } from "../../_lib/cal
 import { mergeMinuteIntervals, intersectMinuteIntervals, allocateTaskSlots } from "../../_lib/planner-scheduling.js";
 import { taskTimeIntervalsForLocalDay, calculateUnionWorkMinutes } from "../../_lib/work-time-overlap.js";
 import { orderPlannerTasks, normalizePlannerItems, calibrateTaskEstimates } from "../../_lib/planner-priorities.js";
-import { calculatePlanningCapacity } from "../../_lib/planning-capacity.js";
+import { calculatePlanningCapacity, applyPlanningMode } from "../../_lib/planning-capacity.js";
 
 function localDate(timeZone) {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year:"numeric", month:"2-digit", day:"2-digit" }).formatToParts(new Date());
@@ -52,13 +52,14 @@ export async function onRequestPost({ request, env }) {
   const user = await requireUser(request, env);
   if (!user) return json({ error: "Необходим вход" }, 401);
   const body = await readJson(request) || {};
-  const settings = await env.DB.prepare("SELECT monthly_target,timezone,daily_capacity_minutes,daily_planning_buffer_percent FROM settings WHERE user_id=?").bind(user.id).first();
+  const settings = await env.DB.prepare("SELECT monthly_target,timezone,daily_capacity_minutes,daily_planning_buffer_percent,planning_mode FROM settings WHERE user_id=?").bind(user.id).first();
   const timezone = settings?.timezone || "Europe/Moscow";
   const today = localDate(timezone);
   const date = String(body.date || today);
   if (date !== today) return json({ error: "План можно сформировать только на текущий день" }, 400);
-  const dailyCapacity = Math.round(Number(body.available_minutes ?? settings?.daily_capacity_minutes ?? 360));
-  if (!Number.isInteger(dailyCapacity) || dailyCapacity < 30 || dailyCapacity > 960) return json({ error: "Доступное время должно быть от 30 до 960 минут" }, 400);
+  const baseDailyCapacity = Math.round(Number(body.available_minutes ?? settings?.daily_capacity_minutes ?? 360));
+  if (!Number.isInteger(baseDailyCapacity) || baseDailyCapacity < 30 || baseDailyCapacity > 960) return json({ error: "Доступное время должно быть от 30 до 960 минут" }, 400);
+  const dailyCapacity = applyPlanningMode(baseDailyCapacity,settings?.planning_mode||"standard");
   const clockParts = new Intl.DateTimeFormat("en-GB", { timeZone:timezone, hour:"2-digit", minute:"2-digit", hourCycle:"h23" }).formatToParts(new Date());
   const clock = Object.fromEntries(clockParts.map(part => [part.type,part.value]));
   const nowMinute = Number(clock.hour)*60 + Number(clock.minute);
@@ -133,7 +134,7 @@ export async function onRequestPost({ request, env }) {
   const remaining = Math.max(0,monthlyTarget-actual);
   const dailyPace = remaining / Math.max(1,daysInMonth-day+1);
   const directionRows = await env.DB.prepare("SELECT title,target_month FROM directions WHERE user_id=? AND active=1 ORDER BY sort_order").bind(user.id).all();
-  const context = { date, available_minutes:capacity, daily_capacity_minutes:dailyCapacity, work_already_done_minutes:workDoneMinutes, protected_buffer_minutes:capacityBreakdown.protected_buffer_minutes, current_local_time:clock.hour+":"+clock.minute, available_intervals:schedulingIntervals.map(interval=>({start:localDateTime(today,interval.start),end:localDateTime(today,interval.end)})), calendar_events:calendarEvents, monthly_target:monthlyTarget, actual_month:actual, remaining_to_target:remaining, required_daily_income_pace:Math.round(dailyPace), days_left_including_today:daysInMonth-day+1, directions:directionRows.results, tasks };
+  const context = { date, available_minutes:capacity, daily_capacity_minutes:dailyCapacity, base_daily_capacity_minutes:baseDailyCapacity, planning_mode:settings?.planning_mode||"standard", work_already_done_minutes:workDoneMinutes, protected_buffer_minutes:capacityBreakdown.protected_buffer_minutes, current_local_time:clock.hour+":"+clock.minute, available_intervals:schedulingIntervals.map(interval=>({start:localDateTime(today,interval.start),end:localDateTime(today,interval.end)})), calendar_events:calendarEvents, monthly_target:monthlyTarget, actual_month:actual, remaining_to_target:remaining, required_daily_income_pace:Math.round(dailyPace), days_left_including_today:daysInMonth-day+1, directions:directionRows.results, tasks };
   let plan = fallbackPlan(tasks,capacity);
   let source = "algorithm";
   if (env.AI) {
@@ -161,6 +162,8 @@ export async function onRequestPost({ request, env }) {
   plan.unscheduled_count = allocation.unscheduled_count;
   plan.source = source;
   plan.daily_capacity_minutes = dailyCapacity;
+  plan.base_daily_capacity_minutes = baseDailyCapacity;
+  plan.planning_mode = settings?.planning_mode||"standard";
   plan.available_minutes = capacity;
   plan.work_already_done_minutes = workDoneMinutes;
   plan.protected_buffer_minutes = capacityBreakdown.protected_buffer_minutes;
@@ -171,5 +174,5 @@ export async function onRequestPost({ request, env }) {
     VALUES (?,?,?,?,?,datetime('now'))
     ON CONFLICT(user_id,plan_date) DO UPDATE SET available_minutes=excluded.available_minutes,plan_json=excluded.plan_json,updated_at=datetime('now')`)
     .bind(id,user.id,date,capacity,JSON.stringify(plan)).run();
-  return json({ date, available_minutes:capacity, daily_capacity_minutes:dailyCapacity, plan });
+  return json({ date, available_minutes:capacity, daily_capacity_minutes:dailyCapacity, base_daily_capacity_minutes:baseDailyCapacity, planning_mode:settings?.planning_mode||"standard", plan });
 }
