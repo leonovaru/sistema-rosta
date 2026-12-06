@@ -11,7 +11,7 @@ function taskArea(task,projectTargets=new Set()){
  if(task.client_id)return {key:"client:"+task.client_id,title:task.client_name||"Клиент без направления",type:"income"};
  return {key:"unassigned",title:"Не распределено",type:"unassigned"};
 }
-export function buildWeeklyWorkload({today,workingDays=[],dailyCapacityMinutes=0,configured=false,calendarDays=[],calendarEvents=[],tasks=[],targets=[],bufferPercent=10}={}){
+export function buildWeeklyWorkload({today,workingDays=[],dailyCapacityMinutes=0,configured=false,calendarDays=[],calendarEvents=[],tasks=[],targets=[],bufferPercent=0}={}){
  const end=addDays(today,6),working=new Set(workingDays.map(Number));
  const days=Array.from({length:7},(_,i)=>{
   const date=addDays(today,i),isWorking=configured&&working.has(weekday(date));
