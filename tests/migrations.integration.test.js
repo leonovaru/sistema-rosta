@@ -23,6 +23,9 @@ test("base schema and every ordered D1 migration apply to a clean SQLite databas
   const planningBufferColumn=settingsColumns.find(column=>column.name==="daily_planning_buffer_percent");
   assert.ok(planningBufferColumn,"missing configurable daily planning buffer");
   assert.equal(String(planningBufferColumn.dflt_value),"10");
+  const planningModeColumn=settingsColumns.find(column=>column.name==="planning_mode");
+  assert.ok(planningModeColumn,"missing optional gentle planning mode");
+  assert.equal(String(planningModeColumn.dflt_value),"'standard'");
   const tables=db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(row=>row.name);
   for(const name of ["task_time_entries","daily_task_allocations","daily_block_logs","planned_cashflow_realizations","planned_cashflows","clients","projects","deals"]){
    assert.ok(tables.includes(name),`missing table ${name}`);
