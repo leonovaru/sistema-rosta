@@ -18,8 +18,8 @@ export async function onRequestGet({request,env}){
  const today=localDate(settings?.timezone||"Europe/Moscow"),url=new URL(request.url);
  const weekStart=url.searchParams.get("week_start")||today;
  if(!validDate(weekStart))return json({error:"Укажите корректную дату периода"},400);
- const review=await env.DB.prepare("SELECT week_start,selected_focus,reflection,updated_at FROM weekly_planning_reviews WHERE user_id=? AND week_start=?").bind(user.id,weekStart).first();
- return json({review:review||{week_start:weekStart,selected_focus:"balanced",reflection:"",updated_at:null}});
+ const review=await env.DB.prepare("SELECT week_start,selected_focus,reflection,focus_type,focus_id,updated_at FROM weekly_planning_reviews WHERE user_id=? AND week_start=?").bind(user.id,weekStart).first();
+ return json({review:review||{week_start:weekStart,selected_focus:"balanced",reflection:"",focus_type:null,focus_id:null,updated_at:null}});
 }
 export async function onRequestPut({request,env}){
  const user=await requireUser(request,env);
@@ -29,8 +29,17 @@ export async function onRequestPut({request,env}){
  const normalized=normalizeWeeklyReview(body);
  if(weekStart!==today)return json({error:"Можно сохранить обзор только для текущего недельного периода"},400);
  if(!normalized.ok)return json({error:normalized.error},400);
- const {selected_focus,reflection}=normalized;
- await env.DB.prepare("INSERT INTO weekly_planning_reviews (id,user_id,week_start,selected_focus,reflection,updated_at) VALUES (?,?,?,?,?,datetime('now')) ON CONFLICT(user_id,week_start) DO UPDATE SET selected_focus=excluded.selected_focus,reflection=excluded.reflection,updated_at=datetime('now')").bind(newId(),user.id,weekStart,selected_focus,reflection).run();
- const review=await env.DB.prepare("SELECT week_start,selected_focus,reflection,updated_at FROM weekly_planning_reviews WHERE user_id=? AND week_start=?").bind(user.id,weekStart).first();
+ const {selected_focus,reflection,focus_type,focus_id}=normalized;
+ if(focus_type){
+  const checks={
+   direction:"SELECT id FROM directions WHERE id=? AND user_id=? AND active=1",
+   project:"SELECT id FROM projects WHERE id=? AND user_id=? AND status IN ('active','waiting')",
+   life_area:"SELECT id FROM life_areas WHERE id=? AND user_id=? AND active=1"
+  };
+  const target=await env.DB.prepare(checks[focus_type]).bind(focus_id,user.id).first();
+  if(!target)return json({error:"Выбранная цель или сфера не найдена или больше не активна"},404);
+ }
+ await env.DB.prepare("INSERT INTO weekly_planning_reviews (id,user_id,week_start,selected_focus,reflection,focus_type,focus_id,updated_at) VALUES (?,?,?,?,?,?,?,datetime('now')) ON CONFLICT(user_id,week_start) DO UPDATE SET selected_focus=excluded.selected_focus,reflection=excluded.reflection,focus_type=excluded.focus_type,focus_id=excluded.focus_id,updated_at=datetime('now')").bind(newId(),user.id,weekStart,selected_focus,reflection,focus_type,focus_id).run();
+ const review=await env.DB.prepare("SELECT week_start,selected_focus,reflection,focus_type,focus_id,updated_at FROM weekly_planning_reviews WHERE user_id=? AND week_start=?").bind(user.id,weekStart).first();
  return json({ok:true,review});
 }
