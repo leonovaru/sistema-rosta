@@ -19,7 +19,7 @@ export async function onRequestPut({request,env}){
  const user=await requireUser(request,env);if(!user)return json({error:"Необходим вход"},401);
  const body=await readJson(request)||{},schedules=body.schedules,move=body.move||null;
  if(!Array.isArray(schedules)||!schedules.length||schedules.length>50)return json({error:"Передан некорректный список назначений"},400);
- const settings=await env.DB.prepare("SELECT timezone,working_days_json,work_capacity_configured,daily_capacity_minutes FROM settings WHERE user_id=?").bind(user.id).first();
+ const settings=await env.DB.prepare("SELECT timezone,working_days_json,work_capacity_configured,daily_capacity_minutes,daily_planning_buffer_percent FROM settings WHERE user_id=?").bind(user.id).first();
  const today=localDate(settings?.timezone||"Europe/Moscow"),weekEnd=addDays(today,6);
  let workingDays=[];try{workingDays=JSON.parse(settings?.working_days_json||"[]").map(Number);}catch{}
  if(Number(settings?.work_capacity_configured)!==1||!workingDays.length||Number(settings?.daily_capacity_minutes)<=0)return json({error:"Сначала настройте рабочие дни и дневную ёмкость"},400);
@@ -53,7 +53,7 @@ export async function onRequestPut({request,env}){
   const calendarRows=await env.DB.prepare("SELECT id,title,event_type,start_at,end_at,actual_start_at,actual_end_at,status,repeat_rule,repeat_until FROM calendar_events WHERE user_id=? AND status!='cancelled' AND ((start_at < ? AND end_at > ?) OR (repeat_rule!='none' AND start_at < ? AND repeat_until >= ?)) ORDER BY start_at").bind(user.id,addDays(weekEnd,1)+"T00:00",today+"T00:00",addDays(weekEnd,1)+"T00:00",today).all();
   const events=expandRecurringEvents(calendarRows.results,today+"T00:00",addDays(weekEnd,1)+"T00:00");
   const calendarDays=calculateCalendarBusyByDay(events,today,7,workingDays);
-  const baseWeek=buildWeeklyWorkload({today,workingDays,dailyCapacityMinutes:settings?.daily_capacity_minutes,configured:true,calendarDays,calendarEvents:events,tasks:allTasks.results,targets:[]});
+  const baseWeek=buildWeeklyWorkload({today,workingDays,dailyCapacityMinutes:settings?.daily_capacity_minutes,configured:true,calendarDays,calendarEvents:events,tasks:allTasks.results,targets:[],bufferPercent:settings?.daily_planning_buffer_percent??10});
   const existingRows=await env.DB.prepare("SELECT task_id,allocation_date,minutes FROM daily_task_allocations WHERE user_id=? AND allocation_date>=? AND allocation_date<=?").bind(user.id,today,weekEnd).all();
   applySavedDailyTaskAllocations(baseWeek,existingRows.results,allTasks.results);
   const preferences=move.preferences||{};
