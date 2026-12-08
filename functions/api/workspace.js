@@ -35,7 +35,7 @@ export async function onRequestGet({request,env}) {
     ).bind(newId(),user.id,title,description,i)));
   }
   const calendarFrom=today+"T00:00",calendarTo=addCalendarDays(today,30)+"T00:00";
-  const [clients,projects,areas,directions,activityEvents,calendarRows,businessProjects,businessProjectStages,clientBusinessProjects]=await Promise.all([
+  const [clients,projects,areas,directions,businessProjects,businessProjectStages,clientBusinessProjects,activityEvents,calendarRows]=await Promise.all([
     env.DB.prepare(`SELECT c.*,d.title AS direction_title,
       (SELECT COUNT(*) FROM projects p WHERE p.client_id=c.id AND p.user_id=c.user_id) AS project_count,
       (SELECT COUNT(*) FROM projects p WHERE p.client_id=c.id AND p.user_id=c.user_id AND p.status IN ('active','waiting')) AS active_projects,
