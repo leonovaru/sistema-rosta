@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { summarizeRepeatPurchases } from "../functions/_lib/business-project-crm.js";
+import { summarizeRepeatPurchases, matchBusinessCatalogDirections } from "../functions/_lib/business-project-crm.js";
 
 test("repeat purchase metrics count unique customers and won orders only",()=>{
  const result=summarizeRepeatPurchases([
@@ -22,4 +22,15 @@ test("repeat purchase metrics handle an empty sales history",()=>{
   paying_clients:0,repeat_customers:0,repeat_purchase_rate:0,
   won_orders:0,won_revenue:0,average_order_value:0,average_customer_value:0
  });
+});
+
+test("starter catalog matches the registered tutoring and Решай360 direction",()=>{
+ const matched=matchBusinessCatalogDirections([
+  {id:"google",title:"Google Таблицы и автоматизация"},
+  {id:"tutoring",title:"Репетиторство и Решай360"},
+  {id:"coaching",title:"Коучинг и стратегические сессии"}
+ ]);
+ assert.equal(matched.google.id,"google");
+ assert.equal(matched.mathematics.id,"tutoring");
+ assert.equal(matched.coaching.id,"coaching");
 });
