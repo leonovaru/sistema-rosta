@@ -36,6 +36,41 @@ export async function onRequestPost({request,env}){
  const user=await requireUser(request,env);
  if(!user)return json({error:"Необходим вход"},401);
  const b=await readJson(request)||{},action=String(b.action||"");
+ if(action==="seed_defaults"){
+  const directions=await env.DB.prepare("SELECT id,title FROM directions WHERE user_id=? AND active=1 ORDER BY sort_order").bind(user.id).all();
+  const normalized=d=>String(d.title||"").toLowerCase();
+  const google=directions.results.find(d=>/google|гугл|таблиц/.test(normalized(d)));
+  const math=directions.results.find(d=>/математ/.test(normalized(d)));
+  const coaching=directions.results.find(d=>/коуч/.test(normalized(d)));
+  const catalog=[
+   ...(google?[
+    [google.id,"Финансовый учёт для бизнеса","ДДС, ОПУ, платёжный календарь и баланс по фондам."],
+    [google.id,"Аудит и автоматизация бизнес-процессов","Анализ процессов, ролей, узких мест и план улучшений."],
+    [google.id,"Автоматизация учёта продаж","Объединение данных менеджеров, сводные отчёты и дашборды."],
+    [google.id,"Ускорение Google Таблиц","Оптимизация формул, IMPORTRANGE, Apps Script и тяжёлых файлов."],
+    [google.id,"Разовые доработки и автоматизация","Исправление формул, отчёты и небольшие скрипты."],
+    [google.id,"Обучение Google Таблицам","Индивидуальное обучение и разбор рабочих задач."]
+   ]:[]),
+   ...(math?[
+    [math.id,"Решай360","Диагностика знаний по математике."],
+    [math.id,"Индивидуальные уроки","Персональные занятия по математике."],
+    [math.id,"Тематические марафоны","Групповые программы по отдельным темам."]
+   ]:[]),
+   ...(coaching?[[coaching.id,"Коучинг и самоисследование","Индивидуальная работа с целями, вопросами и изменениями."]]:[])
+  ];
+  let created=0,existing=0;
+  for(const [directionId,title,description] of catalog){
+   const found=await env.DB.prepare("SELECT id FROM business_projects WHERE user_id=? AND direction_id=? AND lower(title)=lower(?)").bind(user.id,directionId,title).first();
+   if(found){existing++;continue;}
+   const projectId=newId(),stageId=newId();
+   await env.DB.batch([
+    env.DB.prepare("INSERT INTO business_projects (id,user_id,direction_id,title,description,sort_order) VALUES (?,?,?,?,?,?)").bind(projectId,user.id,directionId,title,description,created),
+    env.DB.prepare("INSERT INTO business_project_stages (id,user_id,business_project_id,title,sort_order,is_initial) VALUES (?,?,?,'Новый клиент',0,1)").bind(stageId,user.id,projectId)
+   ]);
+   created++;
+  }
+  return json({ok:true,created,existing,matched_directions:{google:!!google,mathematics:!!math,coaching:!!coaching}});
+ }
  if(action==="create_project"){
   const title=String(b.title||"").trim(),description=String(b.description||"").trim().slice(0,3000),directionId=String(b.direction_id||"");
   if(!title||title.length>160)return json({error:"Укажи название проекта (до 160 символов)"},400);
