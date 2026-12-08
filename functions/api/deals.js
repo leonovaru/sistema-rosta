@@ -3,6 +3,7 @@ import { buildMonthlyDealForecast, isDealInActivePipeline } from "../_lib/deal-f
 import { buildObservedSalesFunnel } from "../_lib/observed-sales-funnel.js";
 import { buildDealDateForecast } from "../_lib/deal-date-forecast.js";
 import { isClientSelectable, isDirectionSelectable } from "../_lib/workspace-entity-availability.js";
+import { summarizeRepeatPurchases } from "../_lib/business-project-crm.js";
 const STAGES=new Set(["contact","negotiation","proposal","awaiting_payment","won","lost"]);
 const LOSS_REASONS=new Set(["price","timing","no_need","competitor","no_response","trust","scope","other"]);
 const LOSS_LABELS={price:"Цена / бюджет",timing:"Сроки",no_need:"Нет потребности",competitor:"Выбрали конкурента",no_response:"Нет ответа",trust:"Недостаток доверия",scope:"Не подошёл объём / формат",other:"Другая причина"};
@@ -31,9 +32,9 @@ export async function onRequestGet({request,env}){
  const open=deals.filter(isDealInActivePipeline),won=deals.filter(x=>x.stage==="won"),lost=deals.filter(x=>x.stage==="lost");
  const lossReasons=Object.entries(LOSS_LABELS).map(([key,label])=>{const items=lost.filter(x=>x.loss_reason_category===key);return {key,label,count:items.length,amount:items.reduce((s,x)=>s+x.amount,0)};}).filter(x=>x.count).sort((a,b)=>b.count-a.count);
  const {monthly_forecast,undated_open}=buildMonthlyDealForecast({dealRows:monthlyDeals.results,incomeRows:monthlyIncome.results,undatedRow:undatedDeals});
- const repeatStats=await env.DB.prepare(`SELECT COUNT(*) AS paying_clients,COALESCE(SUM(CASE WHEN order_count>1 THEN 1 ELSE 0 END),0) AS repeat_customers,COALESCE(SUM(order_count),0) AS won_orders,COALESCE(SUM(lifetime_value),0) AS won_revenue,COALESCE(AVG(lifetime_value),0) AS average_customer_value,CASE WHEN SUM(order_count)>0 THEN SUM(lifetime_value)/SUM(order_count) ELSE 0 END AS average_order_value FROM (SELECT client_id,COUNT(*) AS order_count,SUM(amount) AS lifetime_value FROM deals WHERE user_id=? AND archived_at IS NULL AND stage='won' AND client_id IS NOT NULL GROUP BY client_id)`).bind(user.id).first();
- const payingClients=Number(repeatStats.paying_clients||0),repeatCustomers=Number(repeatStats.repeat_customers||0);
- return json({deals,summary:{open_count:open.length,open_amount:open.reduce((s,x)=>s+x.amount,0),weighted_amount:open.reduce((s,x)=>s+x.weighted_amount,0),won_amount:won.reduce((s,x)=>s+x.amount,0),lost_count:lost.length,lost_amount:lost.reduce((s,x)=>s+x.amount,0),paying_clients:payingClients,repeat_customers:repeatCustomers,repeat_purchase_rate:payingClients?Math.round(repeatCustomers/payingClients*1000)/10:0,won_orders:Number(repeatStats.won_orders||0),average_order_value:Number(repeatStats.average_order_value||0),average_customer_value:Number(repeatStats.average_customer_value||0)},loss_reasons:lossReasons,monthly_forecast,undated_open});
+ const repeatStats=summarizeRepeatPurchases(deals);
+ const payingClients=repeatStats.paying_clients,repeatCustomers=repeatStats.repeat_customers;
+ return json({deals,summary:{open_count:open.length,open_amount:open.reduce((s,x)=>s+x.amount,0),weighted_amount:open.reduce((s,x)=>s+x.weighted_amount,0),won_amount:won.reduce((s,x)=>s+x.amount,0),lost_count:lost.length,lost_amount:lost.reduce((s,x)=>s+x.amount,0),paying_clients:payingClients,repeat_customers:repeatCustomers,repeat_purchase_rate:payingClients?Math.round(repeatCustomers/payingClients*1000)/10:0,won_orders:repeatStats.won_orders,average_order_value:repeatStats.average_order_value,average_customer_value:repeatStats.average_customer_value},loss_reasons:lossReasons,monthly_forecast,undated_open});
 }
 export async function onRequestPost({request,env}){
  const user=await requireUser(request,env);if(!user)return json({error:"Необходим вход"},401);
