@@ -171,7 +171,7 @@ function setupAppNavigation() {
     const page=document.createElement("section");
     page.className="app-page"+(key==="home"?" active":"");
     page.dataset.pageView=key;
-    page.innerHTML='<header class="page-heading"><div><p class="page-kicker">СИСТЕМА РОСТА</p><h1>'+title+'</h1><p>'+description+'</p></div><span class="page-date" id="page-date"></span></header><div class="page-body"></div>';
+    page.innerHTML='<header class="page-heading"><div><p class="page-kicker">СИСТЕМА РОСТА</p><h1>'+title+'</h1><p>'+description+'</p></div>'+(key==="home"?'<span class="page-date" id="page-date"></span>':'')+'</header><div class="page-body"></div>';
     pages.appendChild(page);
   }
   const body = key => pages.querySelector('[data-page-view="'+key+'"] .page-body');
