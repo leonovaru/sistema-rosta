@@ -8,13 +8,6 @@ export function isValidRegistrationEmail(value) {
   return typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-export function isBootstrapAuthorized(env, body) {
-  return typeof env.BOOTSTRAP_TOKEN === "string"
-    && env.BOOTSTRAP_TOKEN.length >= 32
-    && typeof body?.bootstrapToken === "string"
-    && body.bootstrapToken === env.BOOTSTRAP_TOKEN;
-}
-
 const DIRECTIONS = [
   "Операционный аудит бизнеса",
   "Google Таблицы и автоматизация",
@@ -32,10 +25,6 @@ export async function onRequestPost({ request, env }) {
   const password = String(body?.password || "");
   if (!isValidRegistrationEmail(email)) return json({ error: "Проверьте email" }, 400);
   if (password.length < 10 || password.length > 200) return json({ error: "Пароль должен содержать от 10 до 200 символов" }, 400);
-  if (!isBootstrapAuthorized(env, body)) {
-    return json({ error: "Первичная регистрация закрыта. Проверьте ключ доступа." }, 403);
-  }
-
   const id = newId();
   const salt = crypto.randomUUID() + crypto.randomUUID();
   const passwordHash = await hashPassword(password, salt);
