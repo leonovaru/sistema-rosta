@@ -23,14 +23,8 @@ jobs:
         with:
           node-version: 22
 
-      - name: Apply base schema to Preview
-        run: npx --yes wrangler@4 d1 execute sistema-rosta-preview-db --remote --file=./schema.sql --yes
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
       - name: Apply migrations to Preview
-        run: npx --yes wrangler@4 d1 migrations apply sistema-rosta-preview-db --remote --directory=./migrations --yes
+        run: npx --yes wrangler@4 d1 migrations apply sistema-rosta-preview-db --remote --force
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
