@@ -5,7 +5,7 @@ const DATE=/^\d{4}-\d{2}-\d{2}$/;
 function validDate(value){if(!DATE.test(value))return false;const d=new Date(value+"T12:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value;}
 function dateInZone(zone){const p=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const v=Object.fromEntries(p.map(x=>[x.type,x.value]));return v.year+"-"+v.month+"-"+v.day;}
 function shiftDate(date,days){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
-export async function onRequestGet({request,env}){
+async function onRequestGetInternal({request,env}){
   const user=await requireUser(request,env);if(!user)return json({error:"Необходим вход"},401);
   const settings=await env.DB.prepare("SELECT timezone FROM settings WHERE user_id=?").bind(user.id).first();
   const today=dateInZone(settings?.timezone||"Europe/Moscow"),url=new URL(request.url);
@@ -27,4 +27,15 @@ export async function onRequestGet({request,env}){
   const timeRow={tracked_minutes:trackedSessions.reduce((sum,row)=>sum+Math.max(0,Number(row.duration_minutes)||0),0),sessions:trackedSessions.length};
   const taskAnalytics=buildTaskAnalytics(tasks.results),timeAnalytics=buildTimeAnalytics([timeRow],calendarRows.results);
   return json({period:{from,to,timezone},...taskAnalytics,time:{...timeAnalytics,sessions:timeRow.sessions}});
+}
+
+
+// Temporary preview diagnostics: turn uncaught Worker exceptions into readable API errors.
+export async function onRequestGet(context) {
+  try {
+    return await onRequestGetInternal(context);
+  } catch (error) {
+    console.error("[functions/api/analytics.js] GET failed", error?.stack || error);
+    return json({ error: "Ошибка при формировании данных", diagnostic: String(error?.stack || error?.message || error).slice(0, 4000) }, 500);
+  }
 }
