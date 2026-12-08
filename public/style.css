@@ -318,3 +318,9 @@
 .business-funnel-column[data-color="red"]{border-top:4px solid #c75c5c}
 .business-funnel-column[data-color="purple"]{border-top:4px solid #8a6ac3}
 .business-funnel-column[data-color="gray"]{border-top:4px solid #8b929b}
+
+.deal-payment-progress{display:grid;gap:6px;margin-top:8px;max-width:460px}
+.deal-payment-progress>div:first-child{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.deal-payment-progress>small{color:var(--muted,#777)}
+.deal-payment-track{height:8px;background:var(--line,#ddd);border-radius:999px;overflow:hidden}
+.deal-payment-track span{display:block;height:100%;background:#39966a;border-radius:999px}
