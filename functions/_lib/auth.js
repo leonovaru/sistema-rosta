@@ -1,5 +1,3 @@
-import { pbkdf2 } from "node:crypto";
-
 const COOKIE = "sr_session";
 const SESSION_DAYS = 14;
 
@@ -24,13 +22,26 @@ export async function sha256(value) {
 }
 
 export async function hashPassword(password, salt) {
-  const derived = await new Promise((resolve, reject) => {
-    pbkdf2(password, salt, 310000, 32, "sha256", (error, key) => {
-      if (error) reject(error);
-      else resolve(key);
-    });
-  });
-  return derived.toString("base64");
+  // Cloudflare Workers currently rejects PBKDF2 work factors above 100,000.
+  // Keep this value identical for registration and login.
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: new TextEncoder().encode(salt),
+      iterations: 100000,
+      hash: "SHA-256"
+    },
+    key,
+    256
+  );
+  return btoa(String.fromCharCode(...new Uint8Array(bits)));
 }
 export function getCookie(request, name = COOKIE) {
   const raw = request.headers.get("Cookie") || "";
