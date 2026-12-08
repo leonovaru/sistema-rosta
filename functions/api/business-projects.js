@@ -36,6 +36,7 @@ export async function onRequestPost({request,env}){
  const user=await requireUser(request,env);
  if(!user)return json({error:"Необходим вход"},401);
  const b=await readJson(request)||{},action=String(b.action||"");
+ const allowedColors=new Set(["blue","green","yellow","orange","red","purple","gray"]);
  if(action==="seed_defaults"){
   const directions=await env.DB.prepare("SELECT id,title FROM directions WHERE user_id=? AND active=1 ORDER BY sort_order").bind(user.id).all();
   const normalized=d=>String(d.title||"").toLowerCase();
@@ -90,14 +91,14 @@ export async function onRequestPost({request,env}){
   if(!project)return json({error:"Проект направления не найден или отключён"},404);
   const last=await env.DB.prepare("SELECT COALESCE(MAX(sort_order),-1)+1 AS next_order FROM business_project_stages WHERE user_id=? AND business_project_id=?").bind(user.id,projectId).first();
   const id=newId();
-  try{await env.DB.prepare("INSERT INTO business_project_stages (id,user_id,business_project_id,title,sort_order,is_terminal) VALUES (?,?,?,?,?,?)").bind(id,user.id,projectId,title,Number(last.next_order)||0,b.is_terminal?1:0).run();}
+  try{await env.DB.prepare("INSERT INTO business_project_stages (id,user_id,business_project_id,title,sort_order,color,is_terminal) VALUES (?,?,?,?,?,?,?)").bind(id,user.id,projectId,title,Number(last.next_order)||0,allowedColors.has(String(b.color))?String(b.color):"blue",b.is_terminal?1:0).run();}
   catch{return json({error:"Этап с таким названием уже существует"},409);}
   return json({ok:true,id},201);
  }
  if(action==="update_stage"){
-  const id=String(b.id||""),title=String(b.title||"").trim(),order=Number(b.sort_order);
-  if(!id||!title||title.length>100||!Number.isInteger(order)||order<0)return json({error:"Проверь название и порядок этапа"},400);
-  const r=await env.DB.prepare("UPDATE business_project_stages SET title=?,sort_order=?,is_terminal=?,updated_at=datetime('now') WHERE id=? AND user_id=?").bind(title,order,b.is_terminal?1:0,id,user.id).run();
+  const id=String(b.id||""),title=String(b.title||"").trim(),order=Number(b.sort_order),color=String(b.color||"blue");
+  if(!id||!title||title.length>100||!Number.isInteger(order)||order<0||!allowedColors.has(color))return json({error:"Проверь название, порядок и цвет этапа"},400);
+  const r=await env.DB.prepare("UPDATE business_project_stages SET title=?,sort_order=?,color=?,is_terminal=?,updated_at=datetime('now') WHERE id=? AND user_id=?").bind(title,order,color,b.is_terminal?1:0,id,user.id).run();
   if(!r.meta.changes)return json({error:"Этап не найден"},404);
   return json({ok:true});
  }
