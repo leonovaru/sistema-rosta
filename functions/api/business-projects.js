@@ -101,7 +101,12 @@ export async function onRequestPost({request,env}){
   const currentStage=await env.DB.prepare("SELECT is_initial,title,is_terminal FROM business_project_stages WHERE id=? AND user_id=?").bind(id,user.id).first();
   if(!currentStage)return json({error:"Этап не найден"},404);
   if(Number(currentStage.is_initial)===1&&(title!==currentStage.title||order!==0))return json({error:"Начальный этап «Новый клиент» остаётся первым воронки"},400);
-  const r=await env.DB.prepare("UPDATE business_project_stages SET title=?,sort_order=?,color=?,is_terminal=?,updated_at=datetime('now') WHERE id=? AND user_id=?").bind(title,order,color,(b.is_terminal===undefined?currentStage.is_terminal:(b.is_terminal?1:0)),id,user.id).run();
+  let r;
+  try {
+   r=await env.DB.prepare("UPDATE business_project_stages SET title=?,sort_order=?,color=?,is_terminal=?,updated_at=datetime('now') WHERE id=? AND user_id=?").bind(title,order,color,(b.is_terminal===undefined?currentStage.is_terminal:(b.is_terminal?1:0)),id,user.id).run();
+  } catch {
+   return json({error:"Этап с таким названием уже существует"},409);
+  }
   if(!r.meta.changes)return json({error:"Этап не найден"},404);
   return json({ok:true});
  }
