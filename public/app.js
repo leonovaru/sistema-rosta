@@ -1095,6 +1095,21 @@ async function loadDirections() {
   }));
 }
 
+function renderBusinessFunnel(){
+ const projectId=$("business-funnel-project")?.value||"";
+ const board=$("business-funnel-board");if(!board)return;
+ if(!projectId){board.innerHTML='<p class="fine">Выбери проект направления или сначала создай его.</p>';return;}
+ const stages=(workspaceData.business_project_stages||[]).filter(s=>s.business_project_id===projectId).sort((a,b)=>a.sort_order-b.sort_order);
+ const memberships=(workspaceData.client_business_projects||[]).filter(m=>m.business_project_id===projectId&&m.status==="active");
+ board.innerHTML=stages.length?'<div class="business-funnel-board">'+stages.map(stage=>{
+  const cards=memberships.filter(m=>m.stage_id===stage.id).map(m=>{
+   const options=stages.map(x=>'<option value="'+escapeHtml(x.id)+'" '+(x.id===stage.id?'selected':'')+'>'+escapeHtml(x.title)+'</option>').join("");
+   return '<article class="business-funnel-card"><b>'+escapeHtml(m.client_name)+'</b><small>'+escapeHtml(m.direction_title)+' · '+escapeHtml(m.business_project_title)+'</small><label>Этап<select data-membership-stage="'+escapeHtml(m.id)+'">'+options+'</select></label></article>';
+  }).join("");
+  return '<section class="business-funnel-column"><div class="business-funnel-column-head"><b>'+escapeHtml(stage.title)+'</b><span>'+memberships.filter(m=>m.stage_id===stage.id).length+'</span></div>'+(cards||'<p class="fine">Нет клиентов</p>')+'</section>';
+ }).join("")+'</div>':'<p class="fine">Воронка пока без этапов.</p>';
+}
+
 async function loadWorkspace() {
   workspaceData = await api("/api/workspace");
   const dirs = '<option value="">Без направления</option>' + workspaceData.directions.map(d=>'<option value="'+escapeHtml(d.id)+'">'+escapeHtml(d.title)+'</option>').join("");
@@ -1103,6 +1118,10 @@ async function loadWorkspace() {
   const activeBusinessProjects=(workspaceData.business_projects||[]).filter(p=>Number(p.active)===1);
   const businessProjectOptions='<option value="">Выбрать проект направления</option>'+activeBusinessProjects.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.direction_title)+' · '+escapeHtml(p.title)+'</option>').join("");
   $("business-stage-project").innerHTML=businessProjectOptions;
+  const previousFunnelProject=$("business-funnel-project").value;
+  $("business-funnel-project").innerHTML=businessProjectOptions;
+  $("business-funnel-project").value=activeBusinessProjects.some(p=>p.id===previousFunnelProject)?previousFunnelProject:(activeBusinessProjects[0]?.id||"");
+  renderBusinessFunnel();
 
   $("task-client").innerHTML='<option value="">Без клиента</option>'+workspaceData.clients.filter(c=>c.status!=="closed").map(c=>'<option value="'+escapeHtml(c.id)+'">'+escapeHtml(c.name)+'</option>').join("");
   const clientOptions='<option value="">Без клиента</option>'+workspaceData.clients.filter(c=>c.status!=="closed").map(c=>'<option value="'+escapeHtml(c.id)+'">'+escapeHtml(c.name)+'</option>').join("");
@@ -1198,6 +1217,7 @@ $("workspace-clients").addEventListener("click",async e=>{
  if(!panel.classList.contains("hidden")){panel.classList.add("hidden");button.textContent="История взаимодействий";return;}
  button.textContent="Скрыть историю";await loadClientHistory(id);
 });
+$("business-funnel-project").addEventListener("change",renderBusinessFunnel);
 $("workspace-clients").addEventListener("change",async e=>{const select=e.target.closest("[data-membership-stage]");if(!select)return;select.disabled=true;try{await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"move_client",id:select.dataset.membershipStage,stage_id:select.value})});await loadWorkspace();}catch(err){alert(err.message);select.disabled=false;}});
 
 $("workspace-clients").addEventListener("submit",async e=>{
