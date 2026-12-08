@@ -98,6 +98,9 @@ export async function onRequestPost({request,env}){
  if(action==="update_stage"){
   const id=String(b.id||""),title=String(b.title||"").trim(),order=Number(b.sort_order),color=String(b.color||"blue");
   if(!id||!title||title.length>100||!Number.isInteger(order)||order<0||!allowedColors.has(color))return json({error:"Проверь название, порядок и цвет этапа"},400);
+  const currentStage=await env.DB.prepare("SELECT is_initial,title FROM business_project_stages WHERE id=? AND user_id=?").bind(id,user.id).first();
+  if(!currentStage)return json({error:"Этап не найден"},404);
+  if(Number(currentStage.is_initial)===1&&(title!==currentStage.title||order!==0))return json({error:"Начальный этап «Новый клиент» остаётся первым воронки"},400);
   const r=await env.DB.prepare("UPDATE business_project_stages SET title=?,sort_order=?,color=?,is_terminal=?,updated_at=datetime('now') WHERE id=? AND user_id=?").bind(title,order,color,b.is_terminal?1:0,id,user.id).run();
   if(!r.meta.changes)return json({error:"Этап не найден"},404);
   return json({ok:true});
