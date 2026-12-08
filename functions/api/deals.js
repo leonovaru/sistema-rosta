@@ -63,14 +63,14 @@ export async function onRequestPost({request,env}){
   if(!changes.length)return json({ok:true,id,unchanged:true});
   await env.DB.batch([
    env.DB.prepare("UPDATE deals SET client_id=?,direction_id=?,business_project_id=?,title=?,amount=?,stage=?,probability_percent=?,expected_close_date=?,expected_payment_date=?,notes=?,loss_reason_category=?,loss_reason_details=?,updated_at=datetime('now') WHERE id=? AND user_id=? AND archived_at IS NULL").bind(clientId,effectiveDirectionId,businessProjectId,title,amount,stage,probability,date,paymentDate,notes,lossCategory||null,lossDetails,id,user.id),
-   env.DB.prepare("INSERT INTO deal_events (id,user_id,deal_id,event_type,changes_json,direction_id_snapshot,client_id_snapshot) VALUES (?,?,?,'updated',?,?,?)").bind(newId(),user.id,id,JSON.stringify(changes),effectiveDirectionId,clientId)
+   env.DB.prepare("INSERT INTO deal_events (id,user_id,deal_id,event_type,changes_json,direction_id_snapshot,client_id_snapshot,business_project_id_snapshot) VALUES (?,?,?,'updated',?,?,?,?)").bind(newId(),user.id,id,JSON.stringify(changes),effectiveDirectionId,clientId,businessProjectId)
   ]);
   return json({ok:true,id});
  }
  if(action!=="create")return json({error:"Неизвестное действие"},400);
  await env.DB.batch([
   env.DB.prepare("INSERT INTO deals (id,user_id,client_id,direction_id,business_project_id,title,amount,stage,probability_percent,expected_close_date,expected_payment_date,notes,loss_reason_category,loss_reason_details) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,user.id,clientId,effectiveDirectionId,businessProjectId,title,amount,stage,probability,date,paymentDate,notes,lossCategory||null,lossDetails),
-  env.DB.prepare("INSERT INTO deal_events (id,user_id,deal_id,event_type,changes_json,direction_id_snapshot,client_id_snapshot) VALUES (?,?,?,'created',?,?,?)").bind(newId(),user.id,id,JSON.stringify([{field:"created",label:"Сделка создана",to:title}]),effectiveDirectionId,clientId)
+  env.DB.prepare("INSERT INTO deal_events (id,user_id,deal_id,event_type,changes_json,direction_id_snapshot,client_id_snapshot,business_project_id_snapshot) VALUES (?,?,?,'created',?,?,?,?)").bind(newId(),user.id,id,JSON.stringify([{field:"created",label:"Сделка создана",to:title}]),effectiveDirectionId,clientId,businessProjectId)
  ]);
  return json({ok:true,id},201);
 }
