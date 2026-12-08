@@ -24,7 +24,7 @@ jobs:
           node-version: 22
 
       - name: Apply base schema to Preview
-        run: npx --yes wrangler@4 d1 execute sistema-rosta-preview-db --remote --file=./schema.sql
+        run: npx --yes wrangler@4 d1 execute sistema-rosta-preview-db --remote --file=./schema.sql --yes
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
