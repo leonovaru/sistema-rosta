@@ -14,3 +14,6 @@ database_id = "a3f7bc48-adeb-4a4b-ae5b-c26b9a534ccd"
 
 [ai]
 binding = "AI"
+
+[env.preview.ai]
+binding = "AI"
