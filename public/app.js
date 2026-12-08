@@ -1095,6 +1095,13 @@ async function loadDirections() {
   }));
 }
 
+function fillBusinessStageEditor(){
+ const id=$("business-stage-edit-select")?.value||"";
+ const stage=(workspaceData?.business_project_stages||[]).find(x=>x.id===id);if(!stage)return;
+ $("business-stage-edit-title").value=stage.title;
+ $("business-stage-edit-order").value=stage.sort_order;
+ $("business-stage-edit-color").value=stage.color||"blue";
+}
 function renderBusinessFunnel(){
  const projectId=$("business-funnel-project")?.value||"";
  const board=$("business-funnel-board");if(!board)return;
@@ -1106,7 +1113,7 @@ function renderBusinessFunnel(){
    const options=stages.map(x=>'<option value="'+escapeHtml(x.id)+'" '+(x.id===stage.id?'selected':'')+'>'+escapeHtml(x.title)+'</option>').join("");
    return '<article class="business-funnel-card"><b>'+escapeHtml(m.client_name)+'</b><small>'+escapeHtml(m.direction_title)+' · '+escapeHtml(m.business_project_title)+'</small><label>Этап<select data-membership-stage="'+escapeHtml(m.id)+'">'+options+'</select></label></article>';
   }).join("");
-  return '<section class="business-funnel-column"><div class="business-funnel-column-head"><b>'+escapeHtml(stage.title)+'</b><span>'+memberships.filter(m=>m.stage_id===stage.id).length+'</span></div>'+(cards||'<p class="fine">Нет клиентов</p>')+'</section>';
+  return '<section class="business-funnel-column" data-color="'+escapeHtml(stage.color||"blue")+'"><div class="business-funnel-column-head"><b>'+escapeHtml(stage.title)+'</b><span>'+memberships.filter(m=>m.stage_id===stage.id).length+'</span></div>'+(cards||'<p class="fine">Нет клиентов</p>')+'</section>';
  }).join("")+'</div>':'<p class="fine">Воронка пока без этапов.</p>';
 }
 
@@ -1118,6 +1125,10 @@ async function loadWorkspace() {
   const activeBusinessProjects=(workspaceData.business_projects||[]).filter(p=>Number(p.active)===1);
   const businessProjectOptions='<option value="">Выбрать проект направления</option>'+activeBusinessProjects.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.direction_title)+' · '+escapeHtml(p.title)+'</option>').join("");
   $("business-stage-project").innerHTML=businessProjectOptions;
+  const stageEditorOptions='<option value="">Выбрать этап</option>'+(workspaceData.business_project_stages||[]).map(st=>{const bp=activeBusinessProjects.find(p=>p.id===st.business_project_id);return '<option value="'+escapeHtml(st.id)+'">'+escapeHtml(bp?.title||"Проект")+' · '+escapeHtml(st.title)+'</option>';}).join("");
+  $("business-stage-edit-select").innerHTML=stageEditorOptions;
+  if((workspaceData.business_project_stages||[]).length){$("business-stage-edit-select").value=workspaceData.business_project_stages[0].id;fillBusinessStageEditor();}
+
   const previousFunnelProject=$("business-funnel-project").value;
   $("business-funnel-project").innerHTML=businessProjectOptions;
   $("business-funnel-project").value=activeBusinessProjects.some(p=>p.id===previousFunnelProject)?previousFunnelProject:(activeBusinessProjects[0]?.id||"");
@@ -1160,6 +1171,8 @@ $("client-form").addEventListener("submit",async e=>{e.preventDefault();try{awai
 $("project-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/workspace",{method:"POST",body:JSON.stringify({type:"project",title:$("project-title").value,client_id:$("project-client").value||null,direction_id:$("project-direction").value||null,description:$("project-description").value,expected_result:$("project-result").value,deadline:$("project-deadline").value||null,budget:$("project-budget").value||0,cost_budget:$("project-cost-budget").value||0})});$("project-form").reset();await loadWorkspace();}catch(err){alert(err.message);}});
 $("seed-business-catalog").addEventListener("click",async()=>{const button=$("seed-business-catalog");button.disabled=true;try{const result=await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"seed_defaults"})});await loadWorkspace();alert("Создано проектов: "+result.created+". Уже существовало: "+result.existing+".");}catch(err){alert(err.message);}finally{button.disabled=false;}});
 $("business-project-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"create_project",direction_id:$("business-project-direction").value,title:$("business-project-title").value,description:$("business-project-description").value})});$("business-project-form").reset();await loadWorkspace();}catch(err){alert(err.message);}});
+$("business-stage-edit-select").addEventListener("change",fillBusinessStageEditor);
+$("business-stage-edit-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"update_stage",id:$("business-stage-edit-select").value,title:$("business-stage-edit-title").value,sort_order:$("business-stage-edit-order").value,color:$("business-stage-edit-color").value})});await loadWorkspace();}catch(err){alert(err.message);}});
 $("business-project-stage-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"create_stage",business_project_id:$("business-stage-project").value,title:$("business-stage-title").value})});$("business-stage-title").value="";await loadWorkspace();}catch(err){alert(err.message);}});
 $("life-area-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/workspace",{method:"POST",body:JSON.stringify({type:"life_area",title:$("life-area-title").value,description:$("life-area-description").value})});$("life-area-form").reset();await loadWorkspace();}catch(err){alert(err.message);}});
 $("workspace-clients").addEventListener("submit",async e=>{const form=e.target.closest("form[data-edit-client]");if(!form)return;e.preventDefault();const v=Object.fromEntries(new FormData(form));try{await api("/api/workspace",{method:"PATCH",body:JSON.stringify({type:"client",id:form.dataset.editClient,...v})});await loadWorkspace();}catch(err){alert(err.message);}});
