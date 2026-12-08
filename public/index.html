@@ -29,6 +29,10 @@
             <form id="life-area-form" class="workspace-form"><h3>Новая личная область</h3><label>Название<input id="life-area-title" required maxlength="100" placeholder="Например, Обучение"></label><label>Описание<input id="life-area-description" maxlength="1000"></label><button class="button primary">Добавить область</button><p class="fine">Стартовые области: дом, покупки, коты, уход за собой, здоровье и отдых, личное развитие.</p></form>
             <form id="business-stage-edit-form" class="workspace-form"><h3>Настроить этап</h3><label>Этап<select id="business-stage-edit-select" required><option value="">Выбрать этап</option></select></label><label>Название<input id="business-stage-edit-title" required maxlength="100"></label><label>Порядок<input id="business-stage-edit-order" type="number" min="0" step="1" required></label><label>Цвет<select id="business-stage-edit-color"><option value="blue">Синий</option><option value="green">Зелёный</option><option value="yellow">Жёлтый</option><option value="orange">Оранжевый</option><option value="red">Красный</option><option value="purple">Фиолетовый</option><option value="gray">Серый</option></select></label><button class="button ghost">Сохранить этап</button></form>
           </div>
+          <section class="business-catalog-panel">
+            <div class="section-head"><div><p class="eyebrow">КАТАЛОГ</p><h3>Мои продукты и услуги</h3></div><span class="muted">Можно менять названия и описания</span></div>
+            <div id="business-project-catalog"></div>
+          </section>
           <section class="business-funnel-panel">
             <div class="section-head"><div><p class="eyebrow">CRM</p><h3>Воронка проекта</h3></div><label>Проект направления<select id="business-funnel-project"><option value="">Выбрать проект</option></select></label></div>
             <div id="business-funnel-board"><p class="fine">Создай проект направления и добавь к нему клиентов.</p></div>
