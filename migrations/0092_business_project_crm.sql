@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS client_business_project_events (
   client_business_project_id TEXT NOT NULL REFERENCES client_business_projects(id) ON DELETE CASCADE,
   from_stage_id TEXT,
   to_stage_id TEXT NOT NULL,
-  event_type TEXT NOT NULL CHECK(event_type IN ('linked','stage_changed','paused','resumed','removed')),
+  event_type TEXT NOT NULL CHECK(event_type IN ('linked','stage_changed','paused','resumed','completed','removed')),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_client_business_project_events_history
