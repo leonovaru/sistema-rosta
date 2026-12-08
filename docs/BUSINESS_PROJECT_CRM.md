@@ -27,3 +27,12 @@
 - Coaching: Coaching / self-exploration offers.
 
 The catalogue is user-editable; the list above is a suggested starting structure, not hard-coded seed data.
+
+## Orders, repeat purchases and payments
+
+- A client can have any number of deals/orders across different business projects and directions.
+- A deal can link to one operational delivery project. An operational project can be linked to at most one deal, preventing the same receipts from being counted toward multiple orders.
+- The order payment bar uses the order amount as the target and sums actual income entries attached to the linked operational project. It shows the full received amount, percentage, remaining amount, and overpayment when receipts exceed the order amount. No separate prepayment flag is required.
+- The first successful purchase timestamp is recorded in `deals.won_at`. Historical won deals are backfilled from their existing update/create timestamps.
+- Repeat customer metrics count won orders per client: paying clients, clients with more than one won order, repeat-purchase rate, average order value and average customer value. Lost/open deals are not treated as purchases.
+- First touch is derived from the earliest call/email/message interaction; if no such interaction exists, the client record creation date is used.
