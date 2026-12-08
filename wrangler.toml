@@ -7,5 +7,10 @@ binding = "DB"
 database_name = "sistema-rosta-db"
 database_id = "e349a723-7eae-4159-be7d-3aeab7108f36"
 
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "sistema-rosta-preview-db"
+database_id = "a3f7bc48-adeb-4a4b-ae5b-c26b9a534ccd"
+
 [ai]
 binding = "AI"
