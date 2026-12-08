@@ -1,5 +1,6 @@
 import { json, requireUser, readJson, newId } from "../_lib/auth.js";
 import { isDirectionSelectable, isClientSelectable } from "../_lib/workspace-entity-availability.js";
+import { matchBusinessCatalogDirections } from "../_lib/business-project-crm.js";
 
 async function projectAndStage(env,userId,projectId,stageId){
  const project=await env.DB.prepare("SELECT id,direction_id,active FROM business_projects WHERE id=? AND user_id=?").bind(projectId,userId).first();
@@ -39,10 +40,7 @@ export async function onRequestPost({request,env}){
  const allowedColors=new Set(["blue","green","yellow","orange","red","purple","gray"]);
  if(action==="seed_defaults"){
   const directions=await env.DB.prepare("SELECT id,title FROM directions WHERE user_id=? AND active=1 ORDER BY sort_order").bind(user.id).all();
-  const normalized=d=>String(d.title||"").toLowerCase();
-  const google=directions.results.find(d=>/google|гугл|таблиц/.test(normalized(d)));
-  const math=directions.results.find(d=>/математ/.test(normalized(d)));
-  const coaching=directions.results.find(d=>/коуч/.test(normalized(d)));
+  const {google,mathematics:math,coaching}=matchBusinessCatalogDirections(directions.results);
   const catalog=[
    ...(google?[
     [google.id,"Финансовый учёт для бизнеса","ДДС, ОПУ, платёжный календарь и баланс по фондам."],
