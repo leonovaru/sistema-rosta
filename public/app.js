@@ -978,10 +978,14 @@ async function loadFinance() {
   const suggestions=financeData.recurring_expense_suggestions||[];
   $("recurring-expense-suggestions").innerHTML=suggestions.length?'<h4>Возможные регулярные платежи</h4><p class="fine">Нашла похожие расходы в истории. Ничего не добавляется автоматически — проверь суммы и даты, затем подтверди создание обязательства.</p>'+suggestions.map((x,i)=>'<article class="finance-row"><div><b>'+escapeHtml(x.title)+'</b><small>'+escapeHtml(x.category)+' · '+x.occurrences+' раза · '+(x.frequency==="monthly"?"ежемесячно":"еженедельно")+' · средняя сумма '+money(x.amount)+'</small><small>Последняя оплата: '+x.last_paid_on+' · следующая дата: '+x.next_date+'</small></div><button class="button ghost" data-recurring-add="'+i+'">Добавить в обязательства</button></article>').join(""):'<p class="muted">Пока не обнаружено достаточно устойчивых повторяющихся расходов. Для предложения нужны минимум три похожие оплаты с близкими суммами и интервалами.</p>';
   $("finance-expense-list").innerHTML=financeData.expenses.length?financeData.expenses.slice(0,12).map(item=>'<article class="finance-row"><div><b>'+escapeHtml(item.title)+'</b><small>'+item.spent_on+' · '+escapeHtml(item.category)+(item.direction_title?' · '+escapeHtml(item.direction_title):' · не распределён')+(item.bucket_title?' · корзина: '+escapeHtml(item.bucket_title):'')+(item.irregular_reversal_id?' · оплата отменена '+item.irregular_reversed_on:'')+(item.irregular_payment_id?' · запись из журнала оплат':'')+'</small></div><strong>'+money(item.amount)+(item.irregular_reversal_id?' · отменён':'')+'</strong>'+(item.irregular_payment_id?'<span class="muted">В журнале оплат</span>':'<div class="finance-actions"><button class="button ghost" data-expense-edit="'+escapeHtml(item.id)+'">Изменить</button><button class="button ghost" data-expense-delete="'+escapeHtml(item.id)+'">×</button></div>')+'</article>').join(""):'<p class="muted">Расходов пока нет.</p>';
-  await loadCashflowForecast();
-  await loadDebtForecast();
-  await loadRevenuePlan();
-  await loadCategoryBudget();
+  await loadCashflowForecast().catch(error=>{
+    console.error("Не удалось загрузить прогноз движения денег:",error);
+    const target=$("cashflow-summary");
+    if(target)target.textContent="Не удалось загрузить прогноз. Остальные финансовые данные доступны; обновите раздел позже.";
+  });
+  await loadDebtForecast().catch(error=>console.error("Не удалось загрузить прогноз долгов:",error));
+  await loadRevenuePlan().catch(error=>console.error("Не удалось загрузить план доходов:",error));
+  await loadCategoryBudget().catch(error=>console.error("Не удалось загрузить бюджеты:",error));
 }
 $("expense-form").addEventListener("submit",async e=>{
   e.preventDefault();
@@ -1964,17 +1968,48 @@ $("sleep-history").addEventListener("submit",async event=>{
 });
 
 async function boot() {
+  let user;
   try {
-    const { user } = await api("/api/auth/me");
-    if (!user) return showAuth();
-    showApp(user.email);
-    const wakeRequested=new URLSearchParams(window.location.search).get("wake")==="1";
-    if(wakeRequested){
-      window.history.replaceState({}, "", window.location.pathname+window.location.hash);
-      try{await api("/api/sleep",{method:"POST",body:JSON.stringify({action:"wake",source:"push"})});}
-      catch(error){$("sleep-status").textContent="Не удалось автоматически подтвердить пробуждение. Нажмите «Подтвердить пробуждение» после восстановления соединения.";}
-    }
-    await refreshWakeNotificationStatus().catch(()=>{}); await loadDashboardData(); await loadFinance(); await loadProfitability(); await loadRevenuePlan(); await loadRevenueScenarios(); await loadSalesPlan(); await loadDeals(); await loadAnalytics(); await loadWorkspace(); await loadCharity(); await loadDreams(); await loadRecurringTemplates(); await loadTasks(); startTaskTimerSync(); calendarSelected=localToday; calendarAnchor=new Date(localToday+"T12:00:00"); await loadCalendar(); await loadSleep().catch(err=>{ $("sleep-status").textContent="Не удалось загрузить записи сна: "+err.message; }); await loadPlanner();
-  } catch { showAuth(); }
+    const response=await api("/api/auth/me");
+    user=response.user;
+  } catch(error) {
+    console.error("Не удалось проверить сессию:",error);
+    showAuth();
+    return;
+  }
+  if (!user) return showAuth();
+  showApp(user.email);
+  const wakeRequested=new URLSearchParams(window.location.search).get("wake")==="1";
+  if(wakeRequested){
+    window.history.replaceState({}, "", window.location.pathname+window.location.hash);
+    try{await api("/api/sleep",{method:"POST",body:JSON.stringify({action:"wake",source:"push"})});}
+    catch(error){$("sleep-status").textContent="Не удалось автоматически подтвердить пробуждение. Нажмите «Подтвердить пробуждение» после восстановления соединения.";}
+  }
+  await refreshWakeNotificationStatus().catch(error=>console.warn("Push status:",error));
+  const sections=[
+    ["главная",loadDashboardData],
+    ["финансы",loadFinance],
+    ["рентабельность",loadProfitability],
+    ["план доходов",loadRevenuePlan],
+    ["сценарии доходов",loadRevenueScenarios],
+    ["план продаж",loadSalesPlan],
+    ["сделки",loadDeals],
+    ["аналитика",loadAnalytics],
+    ["рабочее пространство",loadWorkspace],
+    ["благотворительность",loadCharity],
+    ["мечты",loadDreams],
+    ["регулярные шаблоны",loadRecurringTemplates],
+    ["задачи",loadTasks]
+  ];
+  for(const [name,load] of sections){
+    try{await load();}
+    catch(error){console.error("Не удалось загрузить раздел «"+name+"»:",error);}
+  }
+  startTaskTimerSync();
+  calendarSelected=localToday;
+  calendarAnchor=new Date(localToday+"T12:00:00");
+  try{await loadCalendar();}catch(error){console.error("Не удалось загрузить календарь:",error);}
+  await loadSleep().catch(error=>{$("sleep-status").textContent="Не удалось загрузить записи сна: "+error.message;});
+  try{await loadPlanner();}catch(error){console.error("Не удалось загрузить планировщик:",error);}
 }
 boot();
