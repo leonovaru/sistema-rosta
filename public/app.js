@@ -175,7 +175,7 @@ function setupAppNavigation() {
     pages.appendChild(page);
   }
   const body = key => pages.querySelector('[data-page-view="'+key+'"] .page-body');
-  const move = (selector,key) => { const node=app.querySelector(selector); if(node && !node.closest(".app-frame")) body(key).appendChild(node); };
+  const move = (selector,key) => { const node=app.querySelector(selector); if(node) body(key).appendChild(node); };
   // Extract nested panels before moving their former parent containers.
   move(".revenue-plan-section","income");
   move(".scenario-section","income");
@@ -195,14 +195,14 @@ function setupAppNavigation() {
   move(".directions-panel","income");
   const incomeForm=$("income-form");
   const incomePanel=incomeForm?.closest(".panel");
-  if(incomePanel && !incomePanel.closest(".app-frame")) body("income").appendChild(incomePanel);
+  if(incomePanel) body("income").appendChild(incomePanel);
   const mainGrid=app.querySelector(".main-grid");
   if(mainGrid && !mainGrid.querySelector(".panel")) mainGrid.remove();
   const taskList=$("tasks");
   const taskPanel=taskList?.closest(".panel");
-  if(taskPanel && !taskPanel.closest(".app-frame")) body("tasks").appendChild(taskPanel);
+  if(taskPanel) body("tasks").appendChild(taskPanel);
   const analytics=app.querySelector(".analytics-panel");
-  if(analytics && !analytics.closest(".app-frame")) body("analytics").appendChild(analytics);
+  if(analytics) body("analytics").appendChild(analytics);
   const welcome=app.querySelector(".welcome");
   const metrics=app.querySelector(".metrics");
   if(welcome) body("home").appendChild(welcome);
