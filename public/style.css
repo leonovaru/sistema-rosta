@@ -310,3 +310,11 @@
 .business-funnel-card{display:grid;gap:7px;padding:12px;margin:8px 0;background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:10px}
 .business-funnel-card small{color:var(--muted,#777)}
 .business-funnel-card label{font-size:.85em}
+
+.business-funnel-column[data-color="blue"]{border-top:4px solid #5287d8}
+.business-funnel-column[data-color="green"]{border-top:4px solid #39966a}
+.business-funnel-column[data-color="yellow"]{border-top:4px solid #d5aa32}
+.business-funnel-column[data-color="orange"]{border-top:4px solid #d77b36}
+.business-funnel-column[data-color="red"]{border-top:4px solid #c75c5c}
+.business-funnel-column[data-color="purple"]{border-top:4px solid #8a6ac3}
+.business-funnel-column[data-color="gray"]{border-top:4px solid #8b929b}
