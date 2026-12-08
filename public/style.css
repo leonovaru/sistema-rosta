@@ -324,3 +324,10 @@
 .deal-payment-progress>small{color:var(--muted,#777)}
 .deal-payment-track{height:8px;background:var(--line,#ddd);border-radius:999px;overflow:hidden}
 .deal-payment-track span{display:block;height:100%;background:#39966a;border-radius:999px}
+
+.business-catalog-panel{margin:18px 0;padding:16px;border:1px solid var(--line,#ddd);border-radius:14px}
+.business-catalog-item{padding:10px 0;border-bottom:1px solid var(--line,#ddd)}
+.business-catalog-item:last-child{border-bottom:0}
+.business-catalog-item summary{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;cursor:pointer}
+.business-catalog-item summary small{color:var(--muted,#777)}
+.business-catalog-item form{display:grid;gap:10px;padding:12px 0 4px;max-width:640px}
