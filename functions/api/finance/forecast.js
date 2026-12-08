@@ -68,12 +68,11 @@ export async function onRequestDelete({request,env}){
 }
 
 
-// Temporary preview diagnostics: turn uncaught Worker exceptions into readable API errors.
 export async function onRequestGet(context) {
   try {
     return await onRequestGetInternal(context);
   } catch (error) {
     console.error("[functions/api/finance/forecast.js] GET failed", error?.stack || error);
-    return json({ error: "Ошибка при формировании данных", diagnostic: String(error?.stack || error?.message || error).slice(0, 4000) }, 500);
+    return json({ error: "Не удалось сформировать данные. Попробуйте ещё раз." }, 500);
   }
 }
