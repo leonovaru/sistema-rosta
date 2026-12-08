@@ -81,7 +81,7 @@ export async function onRequestPost({request,env}){
  if(action!=="create")return json({error:"Неизвестное действие"},400);
  await env.DB.batch([
   env.DB.prepare("INSERT INTO deals (id,user_id,client_id,direction_id,business_project_id,project_id,title,amount,stage,probability_percent,expected_close_date,expected_payment_date,notes,loss_reason_category,loss_reason_details,won_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CASE WHEN ?='won' THEN datetime('now') ELSE NULL END)").bind(id,user.id,clientId,effectiveDirectionId,businessProjectId,projectId,title,amount,stage,probability,date,paymentDate,notes,lossCategory||null,lossDetails,stage),
-  env.DB.prepare("INSERT INTO deal_events (id,user_id,deal_id,event_type,changes_json,direction_id_snapshot,client_id_snapshot,business_project_id_snapshot) VALUES (?,?,?,'created',?,?,?,?)").bind(newId(),user.id,id,JSON.stringify([{field:"created",label:"Сделка создана",to:title}]),effectiveDirectionId,clientId,businessProjectId)
+  env.DB.prepare("INSERT INTO deal_events (id,user_id,deal_id,event_type,changes_json,direction_id_snapshot,client_id_snapshot,business_project_id_snapshot) VALUES (?,?,?,'created',?,?,?,?)").bind(newId(),user.id,id,JSON.stringify([{field:"created",label:"Сделка создана",to:title},{field:"stage",label:"Этап при создании",from:null,to:stage}]),effectiveDirectionId,clientId,businessProjectId)
  ]);
  return json({ok:true,id},201);
 }
