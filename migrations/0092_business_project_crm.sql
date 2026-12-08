@@ -69,6 +69,8 @@ CREATE INDEX IF NOT EXISTS idx_client_business_project_events_history
 -- existing project, payment, receipt, expense, or task relationships.
 ALTER TABLE deals ADD COLUMN business_project_id TEXT REFERENCES business_projects(id) ON DELETE SET NULL;
 ALTER TABLE deals ADD COLUMN project_id TEXT REFERENCES projects(id) ON DELETE SET NULL;
+ALTER TABLE deals ADD COLUMN won_at TEXT;
+UPDATE deals SET won_at=COALESCE(updated_at,created_at) WHERE stage='won' AND won_at IS NULL;
 ALTER TABLE deal_events ADD COLUMN business_project_id_snapshot TEXT;
 CREATE INDEX IF NOT EXISTS idx_deals_user_business_project
   ON deals(user_id,business_project_id,stage);
