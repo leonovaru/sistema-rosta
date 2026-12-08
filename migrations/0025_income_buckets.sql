@@ -27,15 +27,18 @@ CREATE INDEX IF NOT EXISTS idx_bucket_allocations_user ON income_bucket_allocati
 ALTER TABLE expenses ADD COLUMN bucket_id TEXT REFERENCES income_buckets(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_expenses_bucket ON expenses(user_id,bucket_id,spent_on);
 
+-- D1 limits compound SELECT statements to five terms. Use VALUES for the eight defaults.
+WITH bucket_defaults(title, percentage, bucket_type, sort_order) AS (
+  VALUES
+    ('Жильё',30,'spending',1),
+    ('Питание',20,'spending',2),
+    ('Долги и обязательства',20,'spending',3),
+    ('Капитал',10,'capital',4),
+    ('Коты',5,'spending',5),
+    ('Транспорт',5,'spending',6),
+    ('Здоровье и уход',5,'spending',7),
+    ('Свободные расходы',5,'spending',8)
+)
 INSERT INTO income_buckets (id,user_id,title,percentage,bucket_type,sort_order)
 SELECT lower(hex(randomblob(16))),u.id,b.title,b.percentage,b.bucket_type,b.sort_order
-FROM users u CROSS JOIN (
-  SELECT 'Жильё' title,30 percentage,'spending' bucket_type,1 sort_order UNION ALL
-  SELECT 'Питание',20,'spending',2 UNION ALL
-  SELECT 'Долги и обязательства',20,'spending',3 UNION ALL
-  SELECT 'Капитал',10,'capital',4 UNION ALL
-  SELECT 'Коты',5,'spending',5 UNION ALL
-  SELECT 'Транспорт',5,'spending',6 UNION ALL
-  SELECT 'Здоровье и уход',5,'spending',7 UNION ALL
-  SELECT 'Свободные расходы',5,'spending',8
-) b;
+FROM users u CROSS JOIN bucket_defaults b;
