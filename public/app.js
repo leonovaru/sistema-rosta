@@ -193,6 +193,11 @@ function setupAppNavigation() {
   move(".planner-panel","tasks");
   move(".weekly-targets","tasks");
   move(".directions-panel","income");
+  const incomeForm=$("income-form");
+  const incomePanel=incomeForm?.closest(".panel");
+  if(incomePanel && !incomePanel.closest(".app-frame")) body("income").appendChild(incomePanel);
+  const mainGrid=app.querySelector(".main-grid");
+  if(mainGrid && !mainGrid.querySelector(".panel")) mainGrid.remove();
   const taskList=$("tasks");
   const taskPanel=taskList?.closest(".panel");
   if(taskPanel && !taskPanel.closest(".app-frame")) body("tasks").appendChild(taskPanel);
