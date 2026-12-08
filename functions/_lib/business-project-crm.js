@@ -21,3 +21,12 @@ export function summarizeRepeatPurchases(dealRows=[]){
   average_customer_value:payingClients?wonRevenue/payingClients:0
  };
 }
+
+export function matchBusinessCatalogDirections(directions=[]){
+ const normalized=direction=>String(direction?.title||"").toLowerCase();
+ return {
+  google:directions.find(direction=>/google|гугл|таблиц/.test(normalized(direction)))||null,
+  mathematics:directions.find(direction=>/математ|репетитор|решай/.test(normalized(direction)))||null,
+  coaching:directions.find(direction=>/коуч/.test(normalized(direction)))||null
+ };
+}
