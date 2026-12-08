@@ -82,6 +82,16 @@ export async function onRequestPost({request,env}){
   ]);
   return json({ok:true,id:projectId,initial_stage_id:stageId},201);
  }
+ if(action==="update_project"){
+  const id=String(b.id||""),title=String(b.title||"").trim(),description=String(b.description||"").trim().slice(0,3000);
+  if(!id||!title||title.length>160)return json({error:"Проверь название проекта (до 160 символов)"},400);
+  const current=await env.DB.prepare("SELECT id,direction_id FROM business_projects WHERE id=? AND user_id=?").bind(id,user.id).first();
+  if(!current)return json({error:"Проект направления не найден"},404);
+  const duplicate=await env.DB.prepare("SELECT id FROM business_projects WHERE user_id=? AND direction_id=? AND lower(title)=lower(?) AND id!=?").bind(user.id,current.direction_id,title,id).first();
+  if(duplicate)return json({error:"В этом направлении уже есть проект с таким названием"},409);
+  await env.DB.prepare("UPDATE business_projects SET title=?,description=?,updated_at=datetime('now') WHERE id=? AND user_id=?").bind(title,description,id,user.id).run();
+  return json({ok:true,id});
+ }
  if(action==="create_stage"){
   const projectId=String(b.business_project_id||""),title=String(b.title||"").trim();
   if(!title||title.length>100)return json({error:"Укажи название этапа (до 100 символов)"},400);
