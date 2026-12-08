@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS business_project_stages (
   business_project_id TEXT NOT NULL,
   title TEXT NOT NULL,
   sort_order INTEGER NOT NULL DEFAULT 0,
+  color TEXT NOT NULL DEFAULT 'blue',
   is_initial INTEGER NOT NULL DEFAULT 0 CHECK(is_initial IN (0,1)),
   is_terminal INTEGER NOT NULL DEFAULT 0 CHECK(is_terminal IN (0,1)),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
