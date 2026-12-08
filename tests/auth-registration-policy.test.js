@@ -1,23 +1,56 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isBootstrapAuthorized } from "../functions/api/auth/register.js";
+import { onRequestPost, isValidRegistrationEmail } from "../functions/api/auth/register.js";
 
-test("first-account registration is denied when bootstrap secret is absent", () => {
-  assert.equal(isBootstrapAuthorized({}, { bootstrapToken: "anything" }), false);
+function mockEnv(firstInsertChanges) {
+  let statements = [];
+  return {
+    DB: {
+      prepare(sql) {
+        return {
+          sql,
+          bind(...values) { return { sql, values }; }
+        };
+      },
+      async batch(batchStatements) {
+        statements = batchStatements;
+        return batchStatements.map((_, index) => ({
+          meta: { changes: index === 0 ? firstInsertChanges : 1 }
+        }));
+      }
+    },
+    get statements() { return statements; }
+  };
+}
+
+function registrationRequest(email = "owner@example.com") {
+  return new Request("https://app.example.test/api/auth/register", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, password: "StrongPassword123!" })
+  });
+}
+
+test("registration accepts a valid email", () => {
+  assert.equal(isValidRegistrationEmail("owner@example.com"), true);
+  assert.equal(isValidRegistrationEmail("not-an-email"), false);
 });
 
-test("bootstrap secret must be at least 32 characters", () => {
-  assert.equal(isBootstrapAuthorized({ BOOTSTRAP_TOKEN: "short" }, { bootstrapToken: "short" }), false);
+test("first account can be created without a bootstrap token", async () => {
+  const env = mockEnv(1);
+  const response = await onRequestPost({ request: registrationRequest(), env });
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).ok, true);
+  assert.equal(env.statements.length, 18);
+  assert.match(env.statements[0].sql, /WHERE NOT EXISTS \(SELECT 1 FROM users\)/);
+  assert.match(env.statements[1].sql, /WHERE EXISTS \(SELECT 1 FROM users WHERE id=\?\)/);
 });
 
-test("first-account registration accepts the configured secret", () => {
-  const secret = "a".repeat(48);
-  assert.equal(isBootstrapAuthorized({ BOOTSTRAP_TOKEN: secret }, { bootstrapToken: secret }), true);
-});
-
-test("ALLOW_REGISTRATION cannot bypass the one-time bootstrap secret", () => {
-  assert.equal(isBootstrapAuthorized({ ALLOW_REGISTRATION: "true" }, {}), false);
-  assert.equal(isBootstrapAuthorized({ ALLOW_REGISTRATION: "true", BOOTSTRAP_TOKEN: "b".repeat(48) }, {}), false);
+test("registration is closed after the first account exists", async () => {
+  const env = mockEnv(0);
+  const response = await onRequestPost({ request: registrationRequest("second@example.com"), env });
+  assert.equal(response.status, 403);
+  assert.match((await response.json()).error, /Личный аккаунт уже создан/);
 });
 
 import { isCrossOriginMutation } from "../functions/_middleware.js";
