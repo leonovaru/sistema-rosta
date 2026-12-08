@@ -292,3 +292,21 @@
 .weekly-adjustments{margin:14px 0;padding:14px;border:1px solid var(--border,#e5e7eb);border-radius:10px}.weekly-adjustments h4{margin:0 0 5px}.weekly-adjustment{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border,#eee);font-size:12px}.weekly-adjustment:last-child{border-bottom:0}.weekly-adjustment>div{display:flex;flex-direction:column;gap:3px}.weekly-adjustment small{color:var(--muted,#777)}@media(max-width:600px){.weekly-adjustment{grid-template-columns:1fr auto}.weekly-adjustment>span{grid-column:1}.weekly-adjustment>strong{grid-column:2;grid-row:1/3}}
 
 .weekly-focus-scenarios{margin:14px 0}.weekly-focus-scenarios h4{margin:0 0 5px}.weekly-focus-card{padding:12px;margin:9px 0;border:1px solid var(--border,#e5e7eb);border-radius:10px}.weekly-focus-card>div:first-child{display:flex;flex-direction:column;gap:4px}.weekly-focus-card small{color:var(--muted,#777)}.weekly-focus-metrics{display:flex;flex-wrap:wrap;gap:12px;margin:9px 0;font-size:12px}.weekly-focus-card ul{margin:7px 0 0;padding-left:18px;font-size:12px}.weekly-focus-card li{margin:4px 0}
+
+
+/* Business project CRM */
+.client-business-projects{display:grid;gap:10px;margin:14px 0;padding:12px;border:1px solid var(--line,#ddd);border-radius:12px}
+.client-business-project-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line,#ddd)}
+.client-business-project-row>span{display:grid;gap:3px}
+.client-business-project-row small{color:var(--muted,#777)}
+.client-business-project-row label{min-width:190px}
+.client-business-project-add{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.client-business-project-add select{flex:1;min-width:220px}
+.business-funnel-panel{margin:22px 0;padding:16px;border:1px solid var(--line,#ddd);border-radius:14px}
+.business-funnel-board{display:grid;grid-auto-columns:minmax(220px,1fr);grid-auto-flow:column;gap:12px;overflow-x:auto;padding:4px 2px 12px}
+.business-funnel-column{min-width:220px;padding:12px;background:var(--surface-2,#f5f5f5);border-radius:12px}
+.business-funnel-column-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.business-funnel-column-head span{font-size:.85em;color:var(--muted,#777)}
+.business-funnel-card{display:grid;gap:7px;padding:12px;margin:8px 0;background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:10px}
+.business-funnel-card small{color:var(--muted,#777)}
+.business-funnel-card label{font-size:.85em}
