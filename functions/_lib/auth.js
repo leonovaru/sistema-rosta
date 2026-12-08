@@ -1,3 +1,5 @@
+import { pbkdf2 } from "node:crypto";
+
 const COOKIE = "sr_session";
 const SESSION_DAYS = 14;
 
@@ -22,40 +24,14 @@ export async function sha256(value) {
 }
 
 export async function hashPassword(password, salt) {
-  let key;
-  try {
-    key = await crypto.subtle.importKey(
-      "raw",
-      new TextEncoder().encode(password),
-      { name: "PBKDF2" },
-      false,
-      ["deriveBits"]
-    );
-  } catch (error) {
-    const wrapped = new Error("Password key import failed");
-    wrapped.name = error instanceof Error ? error.name : "UnknownError";
-    wrapped.cryptoStep = "importKey";
-    throw wrapped;
-  }
-
-  let bits;
-  try {
-    bits = await crypto.subtle.deriveBits({
-      name: "PBKDF2",
-      salt: new TextEncoder().encode(salt),
-      iterations: 310000,
-      hash: "SHA-256"
-    }, key, 256);
-  } catch (error) {
-    const wrapped = new Error("Password derivation failed");
-    wrapped.name = error instanceof Error ? error.name : "UnknownError";
-    wrapped.cryptoStep = "deriveBits";
-    throw wrapped;
-  }
-
-  return btoa(String.fromCharCode(...new Uint8Array(bits)));
+  const derived = await new Promise((resolve, reject) => {
+    pbkdf2(password, salt, 310000, 32, "sha256", (error, key) => {
+      if (error) reject(error);
+      else resolve(key);
+    });
+  });
+  return derived.toString("base64");
 }
-
 export function getCookie(request, name = COOKIE) {
   const raw = request.headers.get("Cookie") || "";
   const item = raw.split(";").map(v => v.trim()).find(v => v.startsWith(name + "="));
