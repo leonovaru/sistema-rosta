@@ -1139,6 +1139,8 @@ async function loadWorkspace() {
 }
 $("client-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/workspace",{method:"POST",body:JSON.stringify({type:"client",name:$("client-name").value,direction_id:$("client-direction").value||null,contact:$("client-contact").value,notes:$("client-notes").value})});$("client-form").reset();await loadWorkspace();}catch(err){alert(err.message);}});
 $("project-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/workspace",{method:"POST",body:JSON.stringify({type:"project",title:$("project-title").value,client_id:$("project-client").value||null,direction_id:$("project-direction").value||null,description:$("project-description").value,expected_result:$("project-result").value,deadline:$("project-deadline").value||null,budget:$("project-budget").value||0,cost_budget:$("project-cost-budget").value||0})});$("project-form").reset();await loadWorkspace();}catch(err){alert(err.message);}});
+$("business-project-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"create_project",direction_id:$("business-project-direction").value,title:$("business-project-title").value,description:$("business-project-description").value})});$("business-project-form").reset();await loadWorkspace();}catch(err){alert(err.message);}});
+$("business-project-stage-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"create_stage",business_project_id:$("business-stage-project").value,title:$("business-stage-title").value})});$("business-stage-title").value="";await loadWorkspace();}catch(err){alert(err.message);}});
 $("life-area-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/workspace",{method:"POST",body:JSON.stringify({type:"life_area",title:$("life-area-title").value,description:$("life-area-description").value})});$("life-area-form").reset();await loadWorkspace();}catch(err){alert(err.message);}});
 $("workspace-clients").addEventListener("submit",async e=>{const form=e.target.closest("form[data-edit-client]");if(!form)return;e.preventDefault();const v=Object.fromEntries(new FormData(form));try{await api("/api/workspace",{method:"PATCH",body:JSON.stringify({type:"client",id:form.dataset.editClient,...v})});await loadWorkspace();}catch(err){alert(err.message);}});
 
@@ -1188,6 +1190,7 @@ async function loadClientHistory(clientId){
  catch(err){panel.innerHTML='<p class="error">'+escapeHtml(err.message)+'</p>';}
 }
 $("workspace-clients").addEventListener("click",async e=>{
+ const addProject=e.target.closest("[data-add-business-project]");if(addProject){const card=addProject.closest("[data-client-card]"),select=card?.querySelector("[data-link-business-project]"),projectId=select?.value;if(!card||!projectId){alert("Выбери проект направления.");return;}addProject.disabled=true;try{await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"link_client",client_id:card.dataset.clientCard,business_project_id:projectId})});await loadWorkspace();}catch(err){alert(err.message);addProject.disabled=false;}return;}
  const restore=e.target.closest("[data-restore-workspace]");if(restore){restore.disabled=true;try{await api("/api/workspace",{method:"POST",body:JSON.stringify({action:"restore",type:restore.dataset.restoreWorkspace,id:restore.dataset.id})});await loadWorkspace();}catch(err){alert(err.message);restore.disabled=false;}return;}
  const button=e.target.closest("[data-open-client-history]");if(!button)return;
  const id=button.dataset.openClientHistory,panel=document.querySelector('[data-client-history-panel="'+CSS.escape(id)+'"]');
@@ -1195,6 +1198,8 @@ $("workspace-clients").addEventListener("click",async e=>{
  if(!panel.classList.contains("hidden")){panel.classList.add("hidden");button.textContent="История взаимодействий";return;}
  button.textContent="Скрыть историю";await loadClientHistory(id);
 });
+$("workspace-clients").addEventListener("change",async e=>{const select=e.target.closest("[data-membership-stage]");if(!select)return;select.disabled=true;try{await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"move_client",id:select.dataset.membershipStage,stage_id:select.value})});await loadWorkspace();}catch(err){alert(err.message);select.disabled=false;}});
+
 $("workspace-clients").addEventListener("submit",async e=>{
  const form=e.target.closest("form[data-client-history-form]");if(!form)return;e.preventDefault();
  const values=Object.fromEntries(new FormData(form));values.client_id=form.dataset.clientHistoryForm;
