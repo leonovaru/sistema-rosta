@@ -16,7 +16,7 @@ async function onRequestGetInternal({request,env}){
       FROM tasks t LEFT JOIN directions d ON d.id=t.direction_id AND d.user_id=t.user_id
       LEFT JOIN clients c ON c.id=t.client_id AND c.user_id=t.user_id LEFT JOIN projects p ON p.id=t.project_id AND p.user_id=t.user_id LEFT JOIN life_areas a ON a.id=t.life_area_id AND a.user_id=t.user_id
       WHERE t.user_id=? AND ((t.completed_at IS NOT NULL AND substr(t.completed_at,1,10)>=? AND substr(t.completed_at,1,10)<=?) OR (t.status!='done' AND substr(t.created_at,1,10)<=?))`).bind(user.id,from,to,to).all(),
-    env.DB.prepare("SELECT started_at,duration_minutes FROM task_time_entries WHERE user_id=? AND ended_at IS NOT NULL AND started_at>=? AND started_at<?").bind(user.id,shift(from,-2)+"T00:00:00.000Z",shift(to,2)+"T00:00:00.000Z").all(),
+    env.DB.prepare("SELECT started_at,duration_minutes FROM task_time_entries WHERE user_id=? AND ended_at IS NOT NULL AND started_at>=? AND started_at<?").bind(user.id,shiftDate(from,-2)+"T00:00:00.000Z",shiftDate(to,2)+"T00:00:00.000Z").all(),
     env.DB.prepare(`SELECT event_type,COUNT(*) events,
       SUM(CASE WHEN status!='cancelled' THEN MAX(0,(julianday(end_at)-julianday(start_at))*1440) ELSE 0 END) planned_minutes,
       SUM(CASE WHEN actual_start_at IS NOT NULL AND actual_end_at IS NOT NULL THEN MAX(0,(julianday(actual_end_at)-julianday(actual_start_at))*1440) ELSE 0 END) actual_minutes
