@@ -133,8 +133,89 @@ async function api(path, options = {}) {
   if (!response.ok) throw new Error(data.error || "Не удалось выполнить запрос");
   return data;
 }
+function setupAppNavigation() {
+  const app = $("app-view");
+  if (app.querySelector(".app-frame")) return;
+  const frame = document.createElement("div");
+  frame.className = "app-frame";
+  frame.innerHTML = `
+    <aside class="app-sidebar">
+      <div class="sidebar-brand"><span class="sidebar-mark">↗</span><span>Система роста<small>PERSONAL OPERATING SYSTEM</small></span></div>
+      <div class="sidebar-caption">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+      <nav class="app-nav" aria-label="Основная навигация">
+        <button class="nav-item active" type="button" data-page="home"><span class="nav-icon">⌂</span><span>Обзор</span></button>
+        <button class="nav-item" type="button" data-page="income"><span class="nav-icon">↗</span><span>Доход и продажи</span></button>
+        <button class="nav-item" type="button" data-page="finance"><span class="nav-icon">◈</span><span>Финансы</span></button>
+        <button class="nav-item" type="button" data-page="crm"><span class="nav-icon">▤</span><span>Клиенты и проекты</span></button>
+        <button class="nav-item" type="button" data-page="tasks"><span class="nav-icon">✓</span><span>Задачи и планы</span></button>
+        <button class="nav-item" type="button" data-page="calendar"><span class="nav-icon">▦</span><span>Календарь</span></button>
+        <button class="nav-item" type="button" data-page="life"><span class="nav-icon">♡</span><span>Личная жизнь</span></button>
+        <button class="nav-item" type="button" data-page="analytics"><span class="nav-icon">⌁</span><span>Аналитика</span></button>
+      </nav>
+      <div class="sidebar-footer"><span class="sidebar-status"></span><span>Твоя система. Твой темп.</span></div>
+    </aside>
+    <div class="app-content"><div class="mobile-app-brand">↗ <span>Система роста</span></div><div class="app-pages"></div></div>`;
+  app.appendChild(frame);
+  const pages = frame.querySelector(".app-pages");
+  const config = [
+    ["home","Обзор","Главное на сегодня и движение к финансовым целям"],
+    ["income","Доход и продажи","Направления, предложения, воронка продаж и сделки"],
+    ["finance","Финансы","Денежный поток, бюджет, долги и резервы"],
+    ["crm","Клиенты и проекты","Клиентская база, продукты, проекты и работа с заказами"],
+    ["tasks","Задачи и планы","Приоритеты, расписание, рабочая нагрузка и исполнение"],
+    ["calendar","Календарь","Встречи, работа, поездки и личное время"],
+    ["life","Личная жизнь","Дом, забота о себе, близкие и добрые дела"],
+    ["analytics","Аналитика","Результаты, эффективность и точки роста"]
+  ];
+  for (const [key,title,description] of config) {
+    const page=document.createElement("section");
+    page.className="app-page"+(key==="home"?" active":"");
+    page.dataset.pageView=key;
+    page.innerHTML='<header class="page-heading"><div><p class="page-kicker">СИСТЕМА РОСТА</p><h1>'+title+'</h1><p>'+description+'</p></div><span class="page-date" id="page-date"></span></header><div class="page-body"></div>';
+    pages.appendChild(page);
+  }
+  const body = key => pages.querySelector('[data-page-view="'+key+'"] .page-body');
+  const move = (selector,key) => { const node=app.querySelector(selector); if(node && !node.closest(".app-frame")) body(key).appendChild(node); };
+  // Extract nested panels before moving their former parent containers.
+  move(".revenue-plan-section","income");
+  move(".scenario-section","income");
+  move(".sales-plan-section","income");
+  move(".deals-section","income");
+  move(".debt-management-section","finance");
+  move(".income-buckets-section","finance");
+  move(".profitability-section","analytics");
+  move(".workspace-panel","crm");
+  move(".finance-panel","finance");
+  move(".charity-panel","life");
+  move(".dreams-panel","life");
+  move(".sleep-panel","life");
+  move(".calendar-panel","calendar");
+  move(".planner-panel","tasks");
+  move(".weekly-targets","tasks");
+  move(".directions-panel","income");
+  const taskList=$("tasks");
+  const taskPanel=taskList?.closest(".panel");
+  if(taskPanel && !taskPanel.closest(".app-frame")) body("tasks").appendChild(taskPanel);
+  const analytics=app.querySelector(".analytics-panel");
+  if(analytics && !analytics.closest(".app-frame")) body("analytics").appendChild(analytics);
+  const welcome=app.querySelector(".welcome");
+  const metrics=app.querySelector(".metrics");
+  if(welcome) body("home").appendChild(welcome);
+  if(metrics) body("home").appendChild(metrics);
+  // Keep any still-unassigned legacy content reachable rather than hiding functionality.
+  for (const node of [...app.children]) if(node!==frame && !node.classList.contains("hidden")) body("home").appendChild(node);
+  frame.querySelectorAll("[data-page]").forEach(button=>button.addEventListener("click",()=>{
+    const key=button.dataset.page;
+    frame.querySelectorAll(".nav-item").forEach(item=>item.classList.toggle("active",item===button));
+    pages.querySelectorAll(".app-page").forEach(page=>page.classList.toggle("active",page.dataset.pageView===key));
+    const active=pages.querySelector(".app-page.active");
+    if(active) active.scrollIntoView({block:"start",behavior:"auto"});
+  }));
+  const date=$("today");
+  if(date) frame.querySelector("#page-date").textContent=date.textContent;
+}
 function showAuth() { $("auth-view").classList.remove("hidden"); $("app-view").classList.add("hidden"); $("userbar").classList.add("hidden"); }
-function showApp(email) { $("auth-view").classList.add("hidden"); $("app-view").classList.remove("hidden"); $("userbar").classList.remove("hidden"); $("user-email").textContent = email; }
+function showApp(email) { setupAppNavigation(); $("auth-view").classList.add("hidden"); $("app-view").classList.remove("hidden"); $("userbar").classList.remove("hidden"); $("user-email").textContent = email; }
 document.querySelectorAll("[data-tab]").forEach(btn => btn.addEventListener("click", () => {
   authMode = btn.dataset.tab;
   document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("active", x === btn));
