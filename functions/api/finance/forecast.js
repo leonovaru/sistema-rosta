@@ -10,7 +10,7 @@ const DATE=/^\d{4}-\d{2}-\d{2}$/;
 function validDate(v){if(!DATE.test(v))return false;const d=new Date(v+"T12:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v;}
 function shiftMonth(date,delta){const [y,m]=date.slice(0,7).split("-").map(Number),d=new Date(Date.UTC(y,m-1+delta,1,12));return d.toISOString().slice(0,10);}
 function todayInZone(zone){const p=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()),o=Object.fromEntries(p.map(x=>[x.type,x.value]));return o.year+"-"+o.month+"-"+o.day;}
-export async function onRequestGet({request,env}){
+async function onRequestGetInternal({request,env}){
  const user=await requireUser(request,env);if(!user)return json({error:"Необходим вход"},401);
  const settings=await env.DB.prepare("SELECT timezone,starting_balance FROM settings WHERE user_id=?").bind(user.id).first(),today=todayInZone(settings?.timezone||"Europe/Moscow"),url=new URL(request.url),horizon=Number(url.searchParams.get("days")||90);
  if(![30,90].includes(horizon))return json({error:"Период прогноза должен быть 30 или 90 дней"},400);
@@ -65,4 +65,15 @@ export async function onRequestDelete({request,env}){
  const result=await env.DB.prepare("DELETE FROM planned_cashflows WHERE id=? AND user_id=?").bind(id,user.id).run();
  if(!result.meta.changes)return json({error:"Плановая запись не найдена"},404);
  return json({ok:true});
+}
+
+
+// Temporary preview diagnostics: turn uncaught Worker exceptions into readable API errors.
+export async function onRequestGet(context) {
+  try {
+    return await onRequestGetInternal(context);
+  } catch (error) {
+    console.error("[functions/api/finance/forecast.js] GET failed", error?.stack || error);
+    return json({ error: "Ошибка при формировании данных", diagnostic: String(error?.stack || error?.message || error).slice(0, 4000) }, 500);
+  }
 }
