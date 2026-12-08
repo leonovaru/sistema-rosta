@@ -56,7 +56,8 @@ export async function onRequestPost({ request, env }) {
     return json({
       error: stage === "database_batch"
         ? "Не удалось создать аккаунт. Возможно, email уже зарегистрирован."
-        : "Не удалось завершить регистрацию. Попробуйте ещё раз."
+        : "Не удалось завершить регистрацию. Попробуйте ещё раз.",
+      diagnostic_stage: stage
     }, stage === "database_batch" ? 400 : 500);
   }
 }
