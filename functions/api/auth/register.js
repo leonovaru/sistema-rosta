@@ -57,7 +57,8 @@ export async function onRequestPost({ request, env }) {
       error: stage === "database_batch"
         ? "Не удалось создать аккаунт. Возможно, email уже зарегистрирован."
         : "Не удалось завершить регистрацию. Попробуйте ещё раз.",
-      diagnostic_stage: stage
+      diagnostic_stage: stage,
+      diagnostic_error: error instanceof Error ? error.name : "UnknownError"
     }, stage === "database_batch" ? 400 : 500);
   }
 }
