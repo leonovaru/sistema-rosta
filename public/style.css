@@ -436,3 +436,79 @@ body{margin:0;background:var(--app-bg);color:var(--app-ink);overflow-x:hidden}
  .section-pane .metrics{gap:7px}
  .section-pane .metric{padding:11px}
 }
+
+
+/* Простая визуальная система: меньше уровней, выше читаемость */
+:root{
+ --app-bg:#f7f8f6;--app-surface:#fff;--app-ink:#202923;--app-muted:#68756c;
+ --app-line:#e7ebe7;--app-accent:#285b43;--app-accent-soft:#edf4ef;
+}
+body{background:#f7f8f6;color:#202923}
+.shell{max-width:1240px;padding:0 clamp(16px,3vw,36px)}
+.topbar{height:68px;border-bottom:1px solid #e8ece8}
+.brand{font-size:18px;letter-spacing:-.3px}
+.brand-mark{width:34px;height:34px;border-radius:10px}
+.userbar{font-size:12px}
+.app-frame{padding-bottom:40px}
+.app-topnav{height:auto;min-height:62px;border-bottom:1px solid #e5eae5}
+.primary-nav{gap:7px;overflow:visible;flex-wrap:wrap;padding:10px 0}
+.primary-nav-item{min-height:40px;padding:0 17px;border-radius:9px;font-size:14px;font-weight:650;color:#5e6b62}
+.primary-nav-item:hover{background:#eef2ee}
+.primary-nav-item.active{background:#e8f1eb;color:#24563d}
+.primary-nav-item.active:after{display:none}
+.app-subnav{min-height:48px;gap:7px;flex-wrap:wrap;overflow:visible;padding:10px 0;border-bottom:1px solid #e5eae5}
+.subnav-item{padding:8px 13px;border-radius:8px;font-size:13px;font-weight:600;color:#59675e}
+.subnav-item.active{background:#285b43;border-color:#285b43;color:white}
+.subnav-item:hover{background:#edf2ee;color:#285b43}
+.page-heading{padding:25px 0 17px;margin:0 0 18px;border-bottom:0}
+.page-heading .page-kicker{display:none}
+.page-heading h1{font-size:28px;letter-spacing:-.7px;font-weight:720}
+.page-heading p:last-child{font-size:13px;color:#6d786f;margin-top:6px}
+.page-date{font-size:12px;padding:8px 12px}
+.section-pane.active{gap:16px}
+.section-pane>.panel,.section-pane>section{padding:22px 24px;border:1px solid #e7ebe7;border-radius:14px;box-shadow:0 1px 3px #1f332408}
+.section-pane .section-head{margin-bottom:16px}
+.section-pane .section-head h2{font-size:19px;letter-spacing:-.3px}
+.section-pane .section-head h3{font-size:16px}
+.section-pane .eyebrow{font-size:10px;letter-spacing:.8px;color:#77867b}
+.section-pane .fine,.section-pane .muted{font-size:12px;line-height:1.55;color:#6d786f}
+.section-pane label{font-size:13px;color:#3f4b43}
+.section-pane input,.section-pane select,.section-pane textarea{padding:11px 12px;border:1px solid #dfe6e0;border-radius:9px;font-size:14px}
+.section-pane .button{padding:10px 15px;border-radius:9px;font-size:13px}
+.section-pane .metric{padding:17px;border-radius:12px}
+.section-pane .metric span{font-size:12px}
+.section-pane .metric strong{font-size:23px}
+.section-pane .metrics{gap:12px}
+.section-pane .welcome{padding:0 0 10px}
+.section-pane .welcome h1{font-size:30px}
+.section-pane .workspace-form,.section-pane .finance-form,.section-pane .recurring-form{padding:17px;border-radius:11px}
+.section-pane .workspace-columns{gap:16px}
+.section-pane .directions-grid{gap:12px}
+.section-pane .analytics-columns{gap:16px}
+.section-pane .finance-metrics,.section-pane .analytics-metrics{gap:12px}
+.section-pane .task-create{gap:13px}
+.section-pane .task-list{gap:10px}
+.section-pane .calendar-grid{gap:5px}
+.section-pane .calendar-day{min-height:76px}
+.section-pane .weekly-focus-card,.section-pane .weekly-balance,.section-pane .weekly-workload,.section-pane .weekly-targets{border-radius:11px}
+.section-pane h3,.section-pane h4{line-height:1.35}
+.section-pane p{line-height:1.55}
+@media(max-width:900px){
+ .primary-nav{gap:5px}
+ .primary-nav-item{padding:0 13px;font-size:13px}
+ .section-pane .directions-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .section-pane .workspace-columns,.section-pane .analytics-columns{grid-template-columns:1fr}
+}
+@media(max-width:620px){
+ .shell{padding:0 12px}
+ .topbar{height:58px}
+ .brand{font-size:15px}
+ .primary-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+ .primary-nav-item{flex:0 0 auto;min-height:39px;padding:0 13px}
+ .app-subnav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+ .subnav-item{flex:0 0 auto}
+ .page-heading{padding:18px 0 12px}
+ .page-heading h1{font-size:24px}
+ .section-pane>.panel,.section-pane>section{padding:16px}
+ .section-pane .metrics,.section-pane .finance-metrics,.section-pane .analytics-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
