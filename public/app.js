@@ -142,14 +142,11 @@ function setupAppNavigation() {
   frame.innerHTML = `
     <div class="app-topnav">
       <nav class="primary-nav" aria-label="Основные разделы">
-        <button type="button" class="primary-nav-item active" data-page="home">Обзор</button>
-        <button type="button" class="primary-nav-item" data-page="income">Доход</button>
-        <button type="button" class="primary-nav-item" data-page="crm">Клиенты и проекты</button>
-        <button type="button" class="primary-nav-item" data-page="finance">Финансы</button>
-        <button type="button" class="primary-nav-item" data-page="planning">Планирование</button>
-        <button type="button" class="primary-nav-item" data-page="calendar">Календарь</button>
-        <button type="button" class="primary-nav-item" data-page="life">Личное</button>
-        <button type="button" class="primary-nav-item" data-page="analytics">Аналитика</button>
+        <button type="button" class="primary-nav-item active" data-page="home">Главная</button>
+        <button type="button" class="primary-nav-item" data-page="work">Работа</button>
+        <button type="button" class="primary-nav-item" data-page="money">Деньги</button>
+        <button type="button" class="primary-nav-item" data-page="time">Время</button>
+        <button type="button" class="primary-nav-item" data-page="life">Жизнь</button>
       </nav>
     </div>
     <div class="app-subnav" aria-label="Подразделы"></div>
@@ -159,14 +156,11 @@ function setupAppNavigation() {
   const pages = frame.querySelector(".app-pages");
   const subnav = frame.querySelector(".app-subnav");
   const configs = [
-    {key:"home",title:"Обзор",description:"Главное на сегодня",tabs:[["summary","Сводка"]]},
-    {key:"income",title:"Доход",description:"Управление доходными направлениями и продажами",tabs:[["directions","Направления"],["plan","План дохода"],["sales","Продажи"],["deals","Сделки"],["entry","Добавить доход"]]},
-    {key:"crm",title:"Клиенты и проекты",description:"Клиентская база, проекты и продукты",tabs:[["clients","Клиенты"],["projects","Проекты"],["products","Продукты и услуги"],["funnels","Воронки"],["routines","Повторяющиеся дела"]]},
-    {key:"finance",title:"Финансы",description:"Деньги, обязательства и финансовая устойчивость",tabs:[["overview","Обзор"],["cashflow","Денежный поток"]]},
-    {key:"planning",title:"Планирование",description:"Фокус, задачи и управляемая нагрузка",tabs:[["tasks","Задачи"],["day","План дня"],["week","Неделя"]]},
-    {key:"calendar",title:"Календарь",description:"Рабочее и личное время в одном расписании",tabs:[["calendar","Расписание"]]},
-    {key:"life",title:"Личное",description:"Восстановление, мечты и добрые дела",tabs:[["care","Личные области"],["sleep","Сон"],["dreams","Мечты и цели"],["charity","Благотворительность"]]},
-    {key:"analytics",title:"Аналитика",description:"Результаты и эффективность системы",tabs:[["results","Результаты"],["economics","Экономика направлений"]]}
+    {key:"home",title:"Главная",description:"Самое важное на сегодня",tabs:[["summary","Обзор"]]},
+    {key:"work",title:"Работа",description:"Клиенты, проекты и источники дохода",tabs:[["directions","Направления"],["sales","Продажи"],["deals","Сделки"],["clients","Клиенты"],["projects","Проекты"],["products","Услуги"],["funnels","Воронки"],["routines","Регулярные дела"],["entry","Добавить доход"]]},
+    {key:"money",title:"Деньги",description:"Доходы, расходы и финансовые планы",tabs:[["overview","Обзор"],["plan","План дохода"],["cashflow","Движение денег"],["economics","Эффективность"],["results","Результаты"]]},
+    {key:"time",title:"Время",description:"Задачи, расписание и нагрузка",tabs:[["tasks","Задачи"],["day","Сегодня"],["week","Неделя"],["calendar","Календарь"]]},
+    {key:"life",title:"Жизнь",description:"Личные дела, отдых и важные цели",tabs:[["care","Мои дела"],["sleep","Сон"],["dreams","Цели"],["charity","Добрые дела"]]}
   ];
 
   const pane = (pageKey,tabKey) => pages.querySelector('[data-page-view="'+pageKey+'"] [data-pane="'+tabKey+'"]');
@@ -200,27 +194,27 @@ function setupAppNavigation() {
   put(".metrics","home","summary");
 
   // Income and sales
-  put(".directions-panel","income","directions");
-  put(".revenue-plan-section","income","plan");
-  put(".scenario-section","income","plan");
-  put(".sales-plan-section","income","sales");
-  put(".deals-section","income","deals");
+  put(".directions-panel","work","directions");
+  put(".revenue-plan-section","money","plan");
+  put(".scenario-section","money","plan");
+  put(".sales-plan-section","work","sales");
+  put(".deals-section","work","deals");
   const incomeForm=$("income-form");
   const incomePanel=incomeForm?.closest(".panel");
-  putNode(incomePanel,"income","entry");
+  putNode(incomePanel,"work","entry");
 
   // CRM: move individual working areas out of the legacy all-in-one panel.
-  put("#client-form","crm","clients");
+  put("#client-form","work","clients");
   const workspaceColumns=[...app.querySelectorAll(".workspace-columns > div")];
-  putNode(workspaceColumns[0],"crm","clients");
-  put("#project-form","crm","projects");
-  putNode(workspaceColumns[1],"crm","projects");
-  put("#business-project-form","crm","products");
-  put(".business-catalog-panel","crm","products");
-  put("#business-project-stage-form","crm","funnels");
-  put("#business-stage-edit-form","crm","funnels");
-  put(".business-funnel-panel","crm","funnels");
-  put(".recurring-section","crm","routines");
+  putNode(workspaceColumns[0],"work","clients");
+  put("#project-form","work","projects");
+  putNode(workspaceColumns[1],"work","projects");
+  put("#business-project-form","work","products");
+  put(".business-catalog-panel","work","products");
+  put("#business-project-stage-form","work","funnels");
+  put("#business-stage-edit-form","work","funnels");
+  put(".business-funnel-panel","work","funnels");
+  put(".recurring-section","work","routines");
   put("#life-area-form","life","care");
   putNode(workspaceColumns[2],"life","care");
   app.querySelector(".workspace-panel")?.remove();
@@ -228,25 +222,25 @@ function setupAppNavigation() {
   // Finance: keep the compact summary separate from the detailed cash-flow workspace.
   const financePanel=app.querySelector(".finance-panel");
   if(financePanel){
-    putNode(financePanel.querySelector(":scope > .section-head"),"finance","overview");
-    putNode(financePanel.querySelector(":scope > .finance-metrics"),"finance","overview");
-    put(".cashflow-section","finance","cashflow");
-    put(".profitability-section","analytics","economics");
+    putNode(financePanel.querySelector(":scope > .section-head"),"money","overview");
+    putNode(financePanel.querySelector(":scope > .finance-metrics"),"money","overview");
+    put(".cashflow-section","money","cashflow");
+    put(".profitability-section","money","economics");
     financePanel.remove();
   }
-  put(".debt-management-section","finance","cashflow");
-  put(".income-buckets-section","finance","cashflow");
+  put(".debt-management-section","money","cashflow");
+  put(".income-buckets-section","money","cashflow");
 
   // Planning, calendar and personal life.
   const taskList=$("tasks");
-  putNode(taskList?.closest(".panel"),"planning","tasks");
-  put(".weekly-targets","planning","week");
-  put(".planner-panel","planning","day");
-  put(".calendar-panel","calendar","calendar");
+  putNode(taskList?.closest(".panel"),"time","tasks");
+  put(".weekly-targets","time","week");
+  put(".planner-panel","time","day");
+  put(".calendar-panel","time","calendar");
   put(".sleep-panel","life","sleep");
   put(".dreams-panel","life","dreams");
   put(".charity-panel","life","charity");
-  put(".analytics-panel","analytics","results");
+  put(".analytics-panel","money","results");
 
   // Remove empty legacy wrappers after their useful children have been moved.
   app.querySelector(".main-grid")?.remove();
