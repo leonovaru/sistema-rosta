@@ -211,9 +211,10 @@ function setupAppNavigation() {
 
   // CRM: move individual working areas out of the legacy all-in-one panel.
   put("#client-form","crm","clients");
-  put(".workspace-columns > div:nth-child(1)","crm","clients");
+  const workspaceColumns=[...app.querySelectorAll(".workspace-columns > div")];
+  putNode(workspaceColumns[0],"crm","clients");
   put("#project-form","crm","projects");
-  put(".workspace-columns > div:nth-child(2)","crm","projects");
+  putNode(workspaceColumns[1],"crm","projects");
   put("#business-project-form","crm","products");
   put(".business-catalog-panel","crm","products");
   put("#business-project-stage-form","crm","funnels");
@@ -221,7 +222,7 @@ function setupAppNavigation() {
   put(".business-funnel-panel","crm","funnels");
   put(".recurring-section","crm","routines");
   put("#life-area-form","life","care");
-  put(".workspace-columns > div:nth-child(3)","life","care");
+  putNode(workspaceColumns[2],"life","care");
   app.querySelector(".workspace-panel")?.remove();
 
   // Finance: keep the compact summary separate from the detailed cash-flow workspace.
