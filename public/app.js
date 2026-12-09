@@ -136,88 +136,155 @@ async function api(path, options = {}) {
 function setupAppNavigation() {
   const app = $("app-view");
   if (app.querySelector(".app-frame")) return;
+
   const frame = document.createElement("div");
   frame.className = "app-frame";
   frame.innerHTML = `
-    <aside class="app-sidebar">
-      <div class="sidebar-brand"><span class="sidebar-mark">↗</span><span>Система роста<small>PERSONAL OPERATING SYSTEM</small></span></div>
-      <div class="sidebar-caption">РАБОЧЕЕ ПРОСТРАНСТВО</div>
-      <nav class="app-nav" aria-label="Основная навигация">
-        <button class="nav-item active" type="button" data-page="home"><span class="nav-icon">⌂</span><span>Обзор</span></button>
-        <button class="nav-item" type="button" data-page="income"><span class="nav-icon">↗</span><span>Доход и продажи</span></button>
-        <button class="nav-item" type="button" data-page="finance"><span class="nav-icon">◈</span><span>Финансы</span></button>
-        <button class="nav-item" type="button" data-page="crm"><span class="nav-icon">▤</span><span>Клиенты и проекты</span></button>
-        <button class="nav-item" type="button" data-page="tasks"><span class="nav-icon">✓</span><span>Задачи и планы</span></button>
-        <button class="nav-item" type="button" data-page="calendar"><span class="nav-icon">▦</span><span>Календарь</span></button>
-        <button class="nav-item" type="button" data-page="life"><span class="nav-icon">♡</span><span>Личная жизнь</span></button>
-        <button class="nav-item" type="button" data-page="analytics"><span class="nav-icon">⌁</span><span>Аналитика</span></button>
+    <div class="app-topnav">
+      <nav class="primary-nav" aria-label="Основные разделы">
+        <button type="button" class="primary-nav-item active" data-page="home">Обзор</button>
+        <button type="button" class="primary-nav-item" data-page="income">Доход</button>
+        <button type="button" class="primary-nav-item" data-page="crm">Клиенты и проекты</button>
+        <button type="button" class="primary-nav-item" data-page="finance">Финансы</button>
+        <button type="button" class="primary-nav-item" data-page="planning">Планирование</button>
+        <button type="button" class="primary-nav-item" data-page="calendar">Календарь</button>
+        <button type="button" class="primary-nav-item" data-page="life">Личное</button>
+        <button type="button" class="primary-nav-item" data-page="analytics">Аналитика</button>
       </nav>
-      <div class="sidebar-footer"><span class="sidebar-status"></span><span>Твоя система. Твой темп.</span></div>
-    </aside>
-    <div class="app-content"><div class="mobile-app-brand">↗ <span>Система роста</span></div><div class="app-pages"></div></div>`;
+    </div>
+    <div class="app-subnav" aria-label="Подразделы"></div>
+    <div class="app-pages"></div>`;
   app.appendChild(frame);
+
   const pages = frame.querySelector(".app-pages");
-  const config = [
-    ["home","Обзор","Главное на сегодня и движение к финансовым целям"],
-    ["income","Доход и продажи","Направления, предложения, воронка продаж и сделки"],
-    ["finance","Финансы","Денежный поток, бюджет, долги и резервы"],
-    ["crm","Клиенты и проекты","Клиентская база, продукты, проекты и работа с заказами"],
-    ["tasks","Задачи и планы","Приоритеты, расписание, рабочая нагрузка и исполнение"],
-    ["calendar","Календарь","Встречи, работа, поездки и личное время"],
-    ["life","Личная жизнь","Дом, забота о себе, близкие и добрые дела"],
-    ["analytics","Аналитика","Результаты, эффективность и точки роста"]
+  const subnav = frame.querySelector(".app-subnav");
+  const configs = [
+    {key:"home",title:"Обзор",description:"Главное на сегодня",tabs:[["summary","Сводка"]]},
+    {key:"income",title:"Доход",description:"Управление доходными направлениями и продажами",tabs:[["directions","Направления"],["plan","План дохода"],["sales","Продажи"],["deals","Сделки"],["entry","Добавить доход"]]},
+    {key:"crm",title:"Клиенты и проекты",description:"Клиентская база, проекты и продукты",tabs:[["clients","Клиенты"],["projects","Проекты"],["products","Продукты и услуги"],["funnels","Воронки"],["routines","Повторяющиеся дела"]]},
+    {key:"finance",title:"Финансы",description:"Деньги, обязательства и финансовая устойчивость",tabs:[["overview","Обзор"],["cashflow","Денежный поток"]]},
+    {key:"planning",title:"Планирование",description:"Фокус, задачи и управляемая нагрузка",tabs:[["tasks","Задачи"],["day","План дня"],["week","Неделя"]]},
+    {key:"calendar",title:"Календарь",description:"Рабочее и личное время в одном расписании",tabs:[["calendar","Расписание"]]},
+    {key:"life",title:"Личное",description:"Восстановление, мечты и добрые дела",tabs:[["care","Личные области"],["sleep","Сон"],["dreams","Мечты и цели"],["charity","Благотворительность"]]},
+    {key:"analytics",title:"Аналитика",description:"Результаты и эффективность системы",tabs:[["results","Результаты"],["economics","Экономика направлений"]]}
   ];
-  for (const [key,title,description] of config) {
+
+  const pane = (pageKey,tabKey) => pages.querySelector('[data-page-view="'+pageKey+'"] [data-pane="'+tabKey+'"]');
+  for (const config of configs) {
     const page=document.createElement("section");
-    page.className="app-page"+(key==="home"?" active":"");
-    page.dataset.pageView=key;
-    page.innerHTML='<header class="page-heading"><div><p class="page-kicker">СИСТЕМА РОСТА</p><h1>'+title+'</h1><p>'+description+'</p></div>'+(key==="home"?'<span class="page-date" id="page-date"></span>':'')+'</header><div class="page-body"></div>';
+    page.className="app-page"+(config.key==="home"?" active":"");
+    page.dataset.pageView=config.key;
+    page.innerHTML='<header class="page-heading"><div><p class="page-kicker">СИСТЕМА РОСТА</p><h1>'+config.title+'</h1><p>'+config.description+'</p></div>'+(config.key==="home"?'<span class="page-date" id="page-date"></span>':'')+'</header><div class="page-panes"></div>';
+    const panes=page.querySelector(".page-panes");
+    config.tabs.forEach(([tabKey,label],index)=>{
+      const section=document.createElement("section");
+      section.className="section-pane"+(index===0?" active":"");
+      section.dataset.pane=tabKey;
+      panes.appendChild(section);
+    });
     pages.appendChild(page);
   }
-  const body = key => pages.querySelector('[data-page-view="'+key+'"] .page-body');
-  const move = (selector,key) => { const node=app.querySelector(selector); if(node) body(key).appendChild(node); };
-  // Extract nested panels before moving their former parent containers.
-  move(".revenue-plan-section","income");
-  move(".scenario-section","income");
-  move(".sales-plan-section","income");
-  move(".deals-section","income");
-  move(".debt-management-section","finance");
-  move(".income-buckets-section","finance");
-  move(".profitability-section","analytics");
-  move(".workspace-panel","crm");
-  move(".finance-panel","finance");
-  move(".charity-panel","life");
-  move(".dreams-panel","life");
-  move(".sleep-panel","life");
-  move(".calendar-panel","calendar");
-  move(".planner-panel","tasks");
-  move(".weekly-targets","tasks");
-  move(".directions-panel","income");
+
+  const put=(selector,pageKey,tabKey)=>{
+    const node=app.querySelector(selector);
+    if(node) pane(pageKey,tabKey).appendChild(node);
+    return node;
+  };
+  const putNode=(node,pageKey,tabKey)=>{
+    if(node) pane(pageKey,tabKey).appendChild(node);
+    return node;
+  };
+
+  // Overview
+  put(".welcome","home","summary");
+  put(".metrics","home","summary");
+
+  // Income and sales
+  put(".directions-panel","income","directions");
+  put(".revenue-plan-section","income","plan");
+  put(".scenario-section","income","plan");
+  put(".sales-plan-section","income","sales");
+  put(".deals-section","income","deals");
   const incomeForm=$("income-form");
   const incomePanel=incomeForm?.closest(".panel");
-  if(incomePanel) body("income").appendChild(incomePanel);
-  const mainGrid=app.querySelector(".main-grid");
-  if(mainGrid && !mainGrid.querySelector(".panel")) mainGrid.remove();
+  putNode(incomePanel,"income","entry");
+
+  // CRM: move individual working areas out of the legacy all-in-one panel.
+  put("#client-form","crm","clients");
+  put(".workspace-columns > div:nth-child(1)","crm","clients");
+  put("#project-form","crm","projects");
+  put(".workspace-columns > div:nth-child(2)","crm","projects");
+  put("#business-project-form","crm","products");
+  put(".business-catalog-panel","crm","products");
+  put("#business-project-stage-form","crm","funnels");
+  put("#business-stage-edit-form","crm","funnels");
+  put(".business-funnel-panel","crm","funnels");
+  put(".recurring-section","crm","routines");
+  put("#life-area-form","life","care");
+  put(".workspace-columns > div:nth-child(3)","life","care");
+  app.querySelector(".workspace-panel")?.remove();
+
+  // Finance: keep the compact summary separate from the detailed cash-flow workspace.
+  const financePanel=app.querySelector(".finance-panel");
+  if(financePanel){
+    putNode(financePanel.querySelector(":scope > .section-head"),"finance","overview");
+    putNode(financePanel.querySelector(":scope > .finance-metrics"),"finance","overview");
+    put(".cashflow-section","finance","cashflow");
+    put(".profitability-section","analytics","economics");
+    financePanel.remove();
+  }
+  put(".debt-management-section","finance","cashflow");
+  put(".income-buckets-section","finance","cashflow");
+
+  // Planning, calendar and personal life.
   const taskList=$("tasks");
-  const taskPanel=taskList?.closest(".panel");
-  if(taskPanel) body("tasks").appendChild(taskPanel);
-  const analytics=app.querySelector(".analytics-panel");
-  if(analytics) body("analytics").appendChild(analytics);
-  const welcome=app.querySelector(".welcome");
-  const metrics=app.querySelector(".metrics");
-  if(welcome) body("home").appendChild(welcome);
-  if(metrics) body("home").appendChild(metrics);
-  // Keep any still-unassigned legacy content reachable rather than hiding functionality.
-  for (const node of [...app.children]) if(node!==frame && !node.classList.contains("hidden")) body("home").appendChild(node);
-  frame.querySelectorAll("[data-page]").forEach(button=>button.addEventListener("click",()=>{
-    const key=button.dataset.page;
-    frame.querySelectorAll(".nav-item").forEach(item=>item.classList.toggle("active",item===button));
-    pages.querySelectorAll(".app-page").forEach(page=>page.classList.toggle("active",page.dataset.pageView===key));
-    const active=pages.querySelector(".app-page.active");
-    if(active) active.scrollIntoView({block:"start",behavior:"auto"});
-  }));
+  putNode(taskList?.closest(".panel"),"planning","tasks");
+  put(".weekly-targets","planning","week");
+  put(".planner-panel","planning","day");
+  put(".calendar-panel","calendar","calendar");
+  put(".sleep-panel","life","sleep");
+  put(".dreams-panel","life","dreams");
+  put(".charity-panel","life","charity");
+  put(".analytics-panel","analytics","results");
+
+  // Remove empty legacy wrappers after their useful children have been moved.
+  app.querySelector(".main-grid")?.remove();
+  app.querySelector(".workspace-forms")?.remove();
+
+  // Any future feature not yet assigned to a destination remains reachable in Overview.
+  for (const node of [...app.children]) {
+    if(node!==frame && !node.classList.contains("hidden")) pane("home","summary").appendChild(node);
+  }
+
+  const activate=(pageKey,tabKey)=>{
+    const config=configs.find(item=>item.key===pageKey);
+    if(!config)return;
+    frame.querySelectorAll(".primary-nav-item").forEach(button=>button.classList.toggle("active",button.dataset.page===pageKey));
+    pages.querySelectorAll(".app-page").forEach(page=>page.classList.toggle("active",page.dataset.pageView===pageKey));
+    const selectedTab=tabKey||config.tabs[0][0];
+    subnav.replaceChildren();
+    if(config.tabs.length>1){
+      for(const [key,label] of config.tabs){
+        const button=document.createElement("button");
+        button.type="button";
+        button.className="subnav-item"+(key===selectedTab?" active":"");
+        button.textContent=label;
+        button.addEventListener("click",()=>activate(pageKey,key));
+        subnav.appendChild(button);
+      }
+      subnav.hidden=false;
+    }else{
+      subnav.hidden=true;
+    }
+    pages.querySelectorAll('[data-page-view="'+pageKey+'"] .section-pane').forEach(section=>section.classList.toggle("active",section.dataset.pane===selectedTab));
+    frame.dataset.activePage=pageKey;
+    frame.dataset.activeTab=selectedTab;
+  };
+
+  frame.querySelectorAll("[data-page]").forEach(button=>button.addEventListener("click",()=>activate(button.dataset.page)));
   const date=$("today");
   if(date) frame.querySelector("#page-date").textContent=date.textContent;
+  activate("home","summary");
 }
 function showAuth() { $("auth-view").classList.remove("hidden"); $("app-view").classList.add("hidden"); $("userbar").classList.add("hidden"); }
 function showApp(email) { setupAppNavigation(); $("auth-view").classList.add("hidden"); $("app-view").classList.remove("hidden"); $("userbar").classList.remove("hidden"); $("user-email").textContent = email; }
