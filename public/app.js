@@ -133,15 +133,161 @@ async function api(path, options = {}) {
   if (!response.ok) throw new Error(data.error || "Не удалось выполнить запрос");
   return data;
 }
+function setupAppNavigation() {
+  const app = $("app-view");
+  if (app.querySelector(".app-frame")) return;
+
+  const frame = document.createElement("div");
+  frame.className = "app-frame";
+  frame.innerHTML = `
+    <div class="app-topnav">
+      <nav class="primary-nav" aria-label="Основные разделы">
+        <button type="button" class="primary-nav-item active" data-page="home">Главная</button>
+        <button type="button" class="primary-nav-item" data-page="work">Работа</button>
+        <button type="button" class="primary-nav-item" data-page="money">Деньги</button>
+        <button type="button" class="primary-nav-item" data-page="time">Время</button>
+        <button type="button" class="primary-nav-item" data-page="life">Жизнь</button>
+      </nav>
+    </div>
+    <div class="app-subnav" aria-label="Подразделы"></div>
+    <div class="app-pages"></div>`;
+  app.appendChild(frame);
+
+  const pages = frame.querySelector(".app-pages");
+  const subnav = frame.querySelector(".app-subnav");
+  const configs = [
+    {key:"home",title:"Главная",description:"Самое важное на сегодня",tabs:[["summary","Обзор"]]},
+    {key:"work",title:"Работа",description:"Клиенты, проекты и источники дохода",tabs:[["directions","Направления"],["sales","Продажи"],["deals","Сделки"],["clients","Клиенты"],["projects","Проекты"],["products","Услуги"],["funnels","Воронки"],["routines","Регулярные дела"],["entry","Добавить доход"]]},
+    {key:"money",title:"Деньги",description:"Доходы, расходы и финансовые планы",tabs:[["overview","Обзор"],["plan","План дохода"],["cashflow","Движение денег"],["economics","Эффективность"],["results","Результаты"]]},
+    {key:"time",title:"Время",description:"Задачи, расписание и нагрузка",tabs:[["tasks","Задачи"],["day","Сегодня"],["week","Неделя"],["calendar","Календарь"]]},
+    {key:"life",title:"Жизнь",description:"Личные дела, отдых и важные цели",tabs:[["care","Мои дела"],["sleep","Сон"],["dreams","Цели"],["charity","Добрые дела"]]}
+  ];
+
+  const pane = (pageKey,tabKey) => pages.querySelector('[data-page-view="'+pageKey+'"] [data-pane="'+tabKey+'"]');
+  for (const config of configs) {
+    const page=document.createElement("section");
+    page.className="app-page"+(config.key==="home"?" active":"");
+    page.dataset.pageView=config.key;
+    page.innerHTML='<header class="page-heading"><div><p class="page-kicker">СИСТЕМА РОСТА</p><h1>'+config.title+'</h1><p>'+config.description+'</p></div>'+(config.key==="home"?'<span class="page-date" id="page-date"></span>':'')+'</header><div class="page-panes"></div>';
+    const panes=page.querySelector(".page-panes");
+    config.tabs.forEach(([tabKey,label],index)=>{
+      const section=document.createElement("section");
+      section.className="section-pane"+(index===0?" active":"");
+      section.dataset.pane=tabKey;
+      panes.appendChild(section);
+    });
+    pages.appendChild(page);
+  }
+
+  const put=(selector,pageKey,tabKey)=>{
+    const node=app.querySelector(selector);
+    if(node) pane(pageKey,tabKey).appendChild(node);
+    return node;
+  };
+  const putNode=(node,pageKey,tabKey)=>{
+    if(node) pane(pageKey,tabKey).appendChild(node);
+    return node;
+  };
+
+  // Overview
+  put(".welcome","home","summary");
+  put(".metrics","home","summary");
+
+  // Income and sales
+  put(".directions-panel","work","directions");
+  put(".revenue-plan-section","money","plan");
+  put(".scenario-section","money","plan");
+  put(".sales-plan-section","work","sales");
+  put(".deals-section","work","deals");
+  const incomeForm=$("income-form");
+  const incomePanel=incomeForm?.closest(".panel");
+  putNode(incomePanel,"work","entry");
+
+  // CRM: move individual working areas out of the legacy all-in-one panel.
+  put("#client-form","work","clients");
+  const workspaceColumns=[...app.querySelectorAll(".workspace-columns > div")];
+  putNode(workspaceColumns[0],"work","clients");
+  put("#project-form","work","projects");
+  putNode(workspaceColumns[1],"work","projects");
+  put("#business-project-form","work","products");
+  put(".business-catalog-panel","work","products");
+  put("#business-project-stage-form","work","funnels");
+  put("#business-stage-edit-form","work","funnels");
+  put(".business-funnel-panel","work","funnels");
+  put(".recurring-section","work","routines");
+  put("#life-area-form","life","care");
+  putNode(workspaceColumns[2],"life","care");
+  app.querySelector(".workspace-panel")?.remove();
+
+  // Finance: keep the compact summary separate from the detailed cash-flow workspace.
+  const financePanel=app.querySelector(".finance-panel");
+  if(financePanel){
+    putNode(financePanel.querySelector(":scope > .section-head"),"money","overview");
+    putNode(financePanel.querySelector(":scope > .finance-metrics"),"money","overview");
+    put(".cashflow-section","money","cashflow");
+    put(".profitability-section","money","economics");
+    financePanel.remove();
+  }
+  put(".debt-management-section","money","cashflow");
+  put(".income-buckets-section","money","cashflow");
+
+  // Planning, calendar and personal life.
+  const taskList=$("tasks");
+  putNode(taskList?.closest(".panel"),"time","tasks");
+  put(".weekly-targets","time","week");
+  put(".planner-panel","time","day");
+  put(".calendar-panel","time","calendar");
+  put(".sleep-panel","life","sleep");
+  put(".dreams-panel","life","dreams");
+  put(".charity-panel","life","charity");
+  put(".analytics-panel","money","results");
+
+  // Remove empty legacy wrappers after their useful children have been moved.
+  app.querySelector(".main-grid")?.remove();
+  app.querySelector(".workspace-forms")?.remove();
+
+  // Any future feature not yet assigned to a destination remains reachable in Overview.
+  for (const node of [...app.children]) {
+    if(node!==frame && !node.classList.contains("hidden")) pane("home","summary").appendChild(node);
+  }
+
+  const activate=(pageKey,tabKey)=>{
+    const config=configs.find(item=>item.key===pageKey);
+    if(!config)return;
+    frame.querySelectorAll(".primary-nav-item").forEach(button=>button.classList.toggle("active",button.dataset.page===pageKey));
+    pages.querySelectorAll(".app-page").forEach(page=>page.classList.toggle("active",page.dataset.pageView===pageKey));
+    const selectedTab=tabKey||config.tabs[0][0];
+    subnav.replaceChildren();
+    if(config.tabs.length>1){
+      for(const [key,label] of config.tabs){
+        const button=document.createElement("button");
+        button.type="button";
+        button.className="subnav-item"+(key===selectedTab?" active":"");
+        button.textContent=label;
+        button.addEventListener("click",()=>activate(pageKey,key));
+        subnav.appendChild(button);
+      }
+      subnav.hidden=false;
+    }else{
+      subnav.hidden=true;
+    }
+    pages.querySelectorAll('[data-page-view="'+pageKey+'"] .section-pane').forEach(section=>section.classList.toggle("active",section.dataset.pane===selectedTab));
+    frame.dataset.activePage=pageKey;
+    frame.dataset.activeTab=selectedTab;
+  };
+
+  frame.querySelectorAll("[data-page]").forEach(button=>button.addEventListener("click",()=>activate(button.dataset.page)));
+  const date=$("today");
+  if(date) frame.querySelector("#page-date").textContent=date.textContent;
+  activate("home","summary");
+}
 function showAuth() { $("auth-view").classList.remove("hidden"); $("app-view").classList.add("hidden"); $("userbar").classList.add("hidden"); }
-function showApp(email) { $("auth-view").classList.add("hidden"); $("app-view").classList.remove("hidden"); $("userbar").classList.remove("hidden"); $("user-email").textContent = email; }
+function showApp(email) { setupAppNavigation(); $("auth-view").classList.add("hidden"); $("app-view").classList.remove("hidden"); $("userbar").classList.remove("hidden"); $("user-email").textContent = email; }
 document.querySelectorAll("[data-tab]").forEach(btn => btn.addEventListener("click", () => {
   authMode = btn.dataset.tab;
   document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("active", x === btn));
   $("auth-submit").textContent = authMode === "login" ? "Войти" : "Создать аккаунт";
   $("password").autocomplete = authMode === "login" ? "current-password" : "new-password";
-  $("bootstrap-token-label").classList.toggle("hidden", authMode !== "register");
-  $("bootstrap-token").required = authMode === "register";
   $("auth-error").textContent = "";
 }));
 $("auth-form").addEventListener("submit", async e => {
@@ -149,11 +295,9 @@ $("auth-form").addEventListener("submit", async e => {
   const payload = { email: $("email").value, password: $("password").value };
   try {
     if (authMode === "register") {
-      payload.bootstrapToken = $("bootstrap-token").value;
       await api("/api/auth/register", { method: "POST", body: JSON.stringify(payload) });
     }
     await api("/api/auth/login", { method: "POST", body: JSON.stringify({ email: payload.email, password: payload.password }) });
-    $("bootstrap-token").value = "";
     await boot();
   } catch (err) { $("auth-error").textContent = err.message; }
 });
@@ -815,24 +959,43 @@ $("refresh-revenue-scenarios").addEventListener("click",async()=>{const b=$("ref
 let salesPlanData=null;
 const DEAL_STAGES={contact:"Первичный контакт",negotiation:"Переговоры",proposal:"Предложение отправлено",awaiting_payment:"Ожидает оплаты",won:"Выиграна",lost:"Проиграна"};
 const DEAL_LOSS_LABELS={price:"Цена / бюджет",timing:"Сроки",no_need:"Нет потребности",competitor:"Выбрали конкурента",no_response:"Нет ответа",trust:"Недостаток доверия",scope:"Не подошёл объём / формат",other:"Другая причина"};
-let dealsData=[],editingDealId=null;
+let dealsData=[],editingDealId=null,dealBusinessProjects=[],dealOperationalProjects=[];
+function refreshDealOperationalProjectOptions(){
+ const clientId=$("deal-client").value;
+ const options=dealOperationalProjects.filter(p=>!clientId||p.client_id===clientId);
+ const selected=$("deal-operational-project").value;
+ $("deal-operational-project").innerHTML='<option value="">Не привязан</option>'+options.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.title)+(p.client_name?' · '+escapeHtml(p.client_name):'')+'</option>').join("");
+ if(options.some(p=>p.id===selected))$("deal-operational-project").value=selected;
+}
+function renderDealPaymentProgress(deal){
+ if(!deal.project_id)return '<small class="fine">Оплаты: привяжи рабочий проект, чтобы видеть поступления по заказу.</small>';
+ const received=Math.max(0,Number(deal.actual_received||0)),amount=Math.max(0,Number(deal.amount||0)),percent=amount>0?received/amount*100:0,width=Math.max(0,Math.min(100,percent));
+ const remainder=Math.max(0,amount-received),overpayment=Math.max(0,received-amount);
+ return '<div class="deal-payment-progress"><div><small>Получено по заказу</small><b>'+money(received)+' / '+money(amount)+' · '+Math.round(percent)+'%</b></div><div class="deal-payment-track"><span style="width:'+width+'%"></span></div><small>'+(overpayment>0?'Переплата: '+money(overpayment):'Осталось получить: '+money(remainder))+'</small></div>';
+}
 async function loadDeals(){
  const [data,workspace]=await Promise.all([api("/api/deals"),api("/api/workspace")]);dealsData=data.deals||[];
  $("deal-client").innerHTML='<option value="">Без клиента</option>'+workspace.clients.map(c=>'<option value="'+escapeHtml(c.id)+'">'+escapeHtml(c.name)+'</option>').join("");
  $("deal-direction").innerHTML=workspace.directions.map(d=>'<option value="'+escapeHtml(d.id)+'">'+escapeHtml(d.title)+'</option>').join("");
- const s=data.summary;$("deals-summary").innerHTML=[["Открытые сделки",s.open_count],["Сумма открытых",money(s.open_amount)],["Взвешенный прогноз",money(s.weighted_amount)],["Выиграно",money(s.won_amount)],["Проиграно",s.lost_count+" · "+money(s.lost_amount)]].map(x=>'<article><span>'+x[0]+'</span><b>'+x[1]+'</b></article>').join("");
+ dealBusinessProjects=(workspace.business_projects||[]).filter(p=>Number(p.active)===1);
+ $("deal-business-project").innerHTML='<option value="">Не выбран</option>'+dealBusinessProjects.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.direction_title)+' · '+escapeHtml(p.title)+'</option>').join("");
+ dealOperationalProjects=(workspace.projects||[]).filter(p=>p.status!=="archived");
+ refreshDealOperationalProjectOptions();
+ const s=data.summary;$("deals-summary").innerHTML=[["Открытые сделки",s.open_count],["Сумма открытых",money(s.open_amount)],["Взвешенный прогноз",money(s.weighted_amount)],["Выиграно",money(s.won_amount)],["Проиграно",s.lost_count+" · "+money(s.lost_amount)],["Клиенты с покупками",s.paying_clients||0],["Повторные клиенты",String(s.repeat_customers||0)+" · "+(s.repeat_purchase_rate||0)+"%"],["Средний чек",money(s.average_order_value||0)],["LTV клиента",money(s.average_customer_value||0)]].map(x=>'<article><span>'+x[0]+'</span><b>'+x[1]+'</b></article>').join("");
  $("deals-monthly-forecast").innerHTML=(data.monthly_forecast||[]).length?(data.monthly_forecast||[]).map(m=>'<article class="deal-month-card"><b>'+escapeHtml(m.month)+'</b><span>План <strong>'+money(m.planned_amount)+'</strong></span><span>Прогноз <strong>'+money(m.weighted_amount)+'</strong></span><span>Факт <strong>'+money(m.actual_amount)+'</strong></span><small>'+m.deal_count+' открытых сделок</small></article>').join(""):'<p class="muted">Пока нет датированных сделок или фактических поступлений.</p>';
  if(data.undated_open?.count){$("deals-monthly-forecast").insertAdjacentHTML("beforeend",'<p class="fine">Без даты оплаты: '+data.undated_open.count+' сделок на '+money(data.undated_open.amount)+'. Добавь даты, чтобы включить их в помесячный план.</p>');}
  $("deals-loss-analysis").innerHTML=s.lost_count?'<h4>Почему сделки не состоялись</h4>'+data.loss_reasons.map(x=>'<div class="loss-reason-row"><span>'+escapeHtml(x.label)+'</span><b>'+x.count+' · '+money(x.amount)+'</b></div>').join(""):'<p class="fine">Аналитика причин отказов появится после фиксации проигранных сделок.</p>';
- $("deals-list").innerHTML=dealsData.length?dealsData.map(d=>'<article class="analytics-row deal-row"><div><b>'+escapeHtml(d.title)+'</b><small>'+escapeHtml(d.client_name||"Без клиента")+(d.client_status==="closed"?" · клиент закрыт, сделка сохранена в истории":"") +' · '+escapeHtml(d.direction_title||"Без направления")+' · '+DEAL_STAGES[d.stage]+' · '+d.probability_percent+'% · закрытие '+(d.estimated_close_date||"не рассчитано")+(d.close_date_is_estimated?" · оценка по истории":"") +' · оплата '+(d.expected_payment_date||"дата не задана")+'</small><small>'+escapeHtml(d.notes||"")+'</small>'+(d.stage==="lost"?'<small class="deal-loss-label">Причина: '+escapeHtml(DEAL_LOSS_LABELS[d.loss_reason_category]||"Не указана")+(d.loss_reason_details?' · '+escapeHtml(d.loss_reason_details):"")+'</small>':"")+'<details class="deal-history"><summary>История изменений ('+d.history.length+')</summary>'+d.history.map(h=>{let changes=[];try{changes=JSON.parse(h.changes_json||"[]");}catch{}return '<div><small>'+escapeHtml(h.created_at)+' · '+(h.event_type==="created"?"Создание":"Изменение")+'</small>'+changes.map(c=>'<small>'+escapeHtml(c.label)+': '+escapeHtml(c.from===null||c.from===undefined?"—":String(c.from))+' → '+escapeHtml(c.to===null||c.to===undefined?"—":String(c.to))+'</small>').join("")+'</div>';}).join("")+'</details></div><div><strong>'+money(d.amount)+'</strong><small>Прогноз '+money(d.weighted_amount)+'</small></div><div class="deal-actions"><button class="button ghost" type="button" data-deal-edit="'+escapeHtml(d.id)+'">Изменить</button><button class="button ghost" type="button" data-deal-delete="'+escapeHtml(d.id)+'">Удалить</button></div></article>').join(""):'<p class="muted">Пока нет сделок. Добавь первую ожидаемую продажу.</p>';
+ $("deals-list").innerHTML=dealsData.length?dealsData.map(d=>'<article class="analytics-row deal-row"><div><b>'+escapeHtml(d.title)+'</b><small>'+escapeHtml(d.client_name||"Без клиента")+(d.client_status==="closed"?" · клиент закрыт, сделка сохранена в истории":"") +' · '+escapeHtml(d.direction_title||"Без направления")+' · '+DEAL_STAGES[d.stage]+' · '+d.probability_percent+'% · закрытие '+(d.estimated_close_date||"не рассчитано")+(d.close_date_is_estimated?" · оценка по истории":"") +' · оплата '+(d.expected_payment_date||"дата не задана")+'</small><small>'+escapeHtml(d.notes||"")+'</small>'+renderDealPaymentProgress(d)+(d.stage==="lost"?'<small class="deal-loss-label">Причина: '+escapeHtml(DEAL_LOSS_LABELS[d.loss_reason_category]||"Не указана")+(d.loss_reason_details?' · '+escapeHtml(d.loss_reason_details):"")+'</small>':"")+'<details class="deal-history"><summary>История изменений ('+d.history.length+')</summary>'+d.history.map(h=>{let changes=[];try{changes=JSON.parse(h.changes_json||"[]");}catch{}return '<div><small>'+escapeHtml(h.created_at)+' · '+(h.event_type==="created"?"Создание":"Изменение")+'</small>'+changes.map(c=>'<small>'+escapeHtml(c.label)+': '+escapeHtml(c.from===null||c.from===undefined?"—":String(c.from))+' → '+escapeHtml(c.to===null||c.to===undefined?"—":String(c.to))+'</small>').join("")+'</div>';}).join("")+'</details></div><div><strong>'+money(d.amount)+'</strong><small>Прогноз '+money(d.weighted_amount)+'</small></div><div class="deal-actions"><button class="button ghost" type="button" data-deal-edit="'+escapeHtml(d.id)+'">Изменить</button><button class="button ghost" type="button" data-deal-delete="'+escapeHtml(d.id)+'">Удалить</button></div></article>').join(""):'<p class="muted">Пока нет сделок. Добавь первую ожидаемую продажу.</p>';
 }
 function syncDealLossFields(){$("deal-loss-fields").classList.toggle("hidden",$("deal-stage").value!=="lost");}
 function resetDealForm(){$("deal-form").reset();editingDealId=null;$("deal-probability").value=20;$("deal-form-submit").textContent="Добавить сделку";$("deal-form-cancel").classList.add("hidden");syncDealLossFields();}
+$("deal-client").addEventListener("change",refreshDealOperationalProjectOptions);
+$("deal-business-project").addEventListener("change",()=>{const project=dealBusinessProjects.find(p=>p.id===$("deal-business-project").value);if(project)$("deal-direction").value=project.direction_id;});
 $("deal-stage").addEventListener("change",()=>{const p={contact:10,negotiation:30,proposal:60,awaiting_payment:85,won:100,lost:0};$("deal-probability").value=p[$("deal-stage").value];syncDealLossFields();});
-$("deal-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api("/api/deals",{method:"POST",body:JSON.stringify({action:editingDealId?"update":"create",id:editingDealId,title:$("deal-title").value,client_id:$("deal-client").value||null,direction_id:$("deal-direction").value,amount:$("deal-amount").value,stage:$("deal-stage").value,probability_percent:$("deal-probability").value,expected_close_date:$("deal-date").value||null,expected_payment_date:$("deal-payment-date").value||null,notes:$("deal-notes").value,loss_reason_category:$("deal-loss-reason").value,loss_reason_details:$("deal-loss-details").value})});resetDealForm();await loadDeals();}catch(err){alert(err.message);}finally{b.disabled=false;}});
+$("deal-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await api("/api/deals",{method:"POST",body:JSON.stringify({action:editingDealId?"update":"create",id:editingDealId,title:$("deal-title").value,client_id:$("deal-client").value||null,direction_id:$("deal-direction").value,business_project_id:$("deal-business-project").value||null,project_id:$("deal-operational-project").value||null,amount:$("deal-amount").value,stage:$("deal-stage").value,probability_percent:$("deal-probability").value,expected_close_date:$("deal-date").value||null,expected_payment_date:$("deal-payment-date").value||null,notes:$("deal-notes").value,loss_reason_category:$("deal-loss-reason").value,loss_reason_details:$("deal-loss-details").value})});resetDealForm();await loadDeals();}catch(err){alert(err.message);}finally{b.disabled=false;}});
 $("deal-form-cancel").addEventListener("click",resetDealForm);
 $("deals-list").addEventListener("click",async e=>{
- const edit=e.target.closest("[data-deal-edit]");if(edit){const d=dealsData.find(x=>x.id===edit.dataset.dealEdit);if(!d)return;editingDealId=d.id;$("deal-title").value=d.title;$("deal-client").value=d.client_id||"";$("deal-direction").value=d.direction_id||"";$("deal-amount").value=d.amount;$("deal-stage").value=d.stage;$("deal-probability").value=d.probability_percent;$("deal-date").value=d.expected_close_date||"";$("deal-payment-date").value=d.expected_payment_date||"";$("deal-notes").value=d.notes||"";$("deal-loss-reason").value=d.loss_reason_category||"";$("deal-loss-details").value=d.loss_reason_details||"";syncDealLossFields();$("deal-form-submit").textContent="Сохранить изменения";$("deal-form-cancel").classList.remove("hidden");$("deal-form").scrollIntoView({behavior:"smooth",block:"center"});return;}
+ const edit=e.target.closest("[data-deal-edit]");if(edit){const d=dealsData.find(x=>x.id===edit.dataset.dealEdit);if(!d)return;editingDealId=d.id;$("deal-title").value=d.title;$("deal-client").value=d.client_id||"";$("deal-direction").value=d.direction_id||"";$("deal-business-project").value=d.business_project_id||"";$("deal-operational-project").value=d.project_id||"";$("deal-amount").value=d.amount;$("deal-stage").value=d.stage;$("deal-probability").value=d.probability_percent;$("deal-date").value=d.expected_close_date||"";$("deal-payment-date").value=d.expected_payment_date||"";$("deal-notes").value=d.notes||"";$("deal-loss-reason").value=d.loss_reason_category||"";$("deal-loss-details").value=d.loss_reason_details||"";syncDealLossFields();$("deal-form-submit").textContent="Сохранить изменения";$("deal-form-cancel").classList.remove("hidden");$("deal-form").scrollIntoView({behavior:"smooth",block:"center"});return;}
  const del=e.target.closest("[data-deal-delete]");if(!del)return;if(!confirm("Удалить эту сделку и её историю?"))return;del.disabled=true;try{await api("/api/deals",{method:"POST",body:JSON.stringify({action:"delete",id:del.dataset.dealDelete})});if(editingDealId===del.dataset.dealDelete)resetDealForm();await loadDeals();}catch(err){alert(err.message);del.disabled=false;}
 });
 $("refresh-deals").addEventListener("click",()=>loadDeals().catch(err=>alert(err.message)));
@@ -963,10 +1126,14 @@ async function loadFinance() {
   const suggestions=financeData.recurring_expense_suggestions||[];
   $("recurring-expense-suggestions").innerHTML=suggestions.length?'<h4>Возможные регулярные платежи</h4><p class="fine">Нашла похожие расходы в истории. Ничего не добавляется автоматически — проверь суммы и даты, затем подтверди создание обязательства.</p>'+suggestions.map((x,i)=>'<article class="finance-row"><div><b>'+escapeHtml(x.title)+'</b><small>'+escapeHtml(x.category)+' · '+x.occurrences+' раза · '+(x.frequency==="monthly"?"ежемесячно":"еженедельно")+' · средняя сумма '+money(x.amount)+'</small><small>Последняя оплата: '+x.last_paid_on+' · следующая дата: '+x.next_date+'</small></div><button class="button ghost" data-recurring-add="'+i+'">Добавить в обязательства</button></article>').join(""):'<p class="muted">Пока не обнаружено достаточно устойчивых повторяющихся расходов. Для предложения нужны минимум три похожие оплаты с близкими суммами и интервалами.</p>';
   $("finance-expense-list").innerHTML=financeData.expenses.length?financeData.expenses.slice(0,12).map(item=>'<article class="finance-row"><div><b>'+escapeHtml(item.title)+'</b><small>'+item.spent_on+' · '+escapeHtml(item.category)+(item.direction_title?' · '+escapeHtml(item.direction_title):' · не распределён')+(item.bucket_title?' · корзина: '+escapeHtml(item.bucket_title):'')+(item.irregular_reversal_id?' · оплата отменена '+item.irregular_reversed_on:'')+(item.irregular_payment_id?' · запись из журнала оплат':'')+'</small></div><strong>'+money(item.amount)+(item.irregular_reversal_id?' · отменён':'')+'</strong>'+(item.irregular_payment_id?'<span class="muted">В журнале оплат</span>':'<div class="finance-actions"><button class="button ghost" data-expense-edit="'+escapeHtml(item.id)+'">Изменить</button><button class="button ghost" data-expense-delete="'+escapeHtml(item.id)+'">×</button></div>')+'</article>').join(""):'<p class="muted">Расходов пока нет.</p>';
-  await loadCashflowForecast();
-  await loadDebtForecast();
-  await loadRevenuePlan();
-  await loadCategoryBudget();
+  await loadCashflowForecast().catch(error=>{
+    console.error("Не удалось загрузить прогноз движения денег:",error);
+    const target=$("cashflow-summary");
+    if(target)target.textContent="Не удалось загрузить прогноз. Остальные финансовые данные доступны; обновите раздел позже.";
+  });
+  await loadDebtForecast().catch(error=>console.error("Не удалось загрузить прогноз долгов:",error));
+  await loadRevenuePlan().catch(error=>console.error("Не удалось загрузить план доходов:",error));
+  await loadCategoryBudget().catch(error=>console.error("Не удалось загрузить бюджеты:",error));
 }
 $("expense-form").addEventListener("submit",async e=>{
   e.preventDefault();
@@ -1095,11 +1262,46 @@ async function loadDirections() {
   }));
 }
 
+function fillBusinessStageEditor(){
+ const id=$("business-stage-edit-select")?.value||"";
+ const stage=(workspaceData?.business_project_stages||[]).find(x=>x.id===id);if(!stage)return;
+ $("business-stage-edit-title").value=stage.title;
+ $("business-stage-edit-order").value=stage.sort_order;
+ $("business-stage-edit-color").value=stage.color||"blue";
+}
+function renderBusinessFunnel(){
+ const projectId=$("business-funnel-project")?.value||"";
+ const board=$("business-funnel-board");if(!board)return;
+ if(!projectId){board.innerHTML='<p class="fine">Выбери проект направления или сначала создай его.</p>';return;}
+ const stages=(workspaceData.business_project_stages||[]).filter(s=>s.business_project_id===projectId).sort((a,b)=>a.sort_order-b.sort_order);
+ const memberships=(workspaceData.client_business_projects||[]).filter(m=>m.business_project_id===projectId&&m.status==="active");
+ board.innerHTML=stages.length?'<div class="business-funnel-board">'+stages.map(stage=>{
+  const cards=memberships.filter(m=>m.stage_id===stage.id).map(m=>{
+   const options=stages.map(x=>'<option value="'+escapeHtml(x.id)+'" '+(x.id===stage.id?'selected':'')+'>'+escapeHtml(x.title)+'</option>').join("");
+   return '<article class="business-funnel-card"><b>'+escapeHtml(m.client_name)+'</b><small>'+escapeHtml(m.direction_title)+' · '+escapeHtml(m.business_project_title)+'</small><label>Этап<select data-membership-stage="'+escapeHtml(m.id)+'">'+options+'</select></label></article>';
+  }).join("");
+  return '<section class="business-funnel-column" data-color="'+escapeHtml(stage.color||"blue")+'"><div class="business-funnel-column-head"><b>'+escapeHtml(stage.title)+'</b><span>'+memberships.filter(m=>m.stage_id===stage.id).length+'</span></div>'+(cards||'<p class="fine">Нет клиентов</p>')+'</section>';
+ }).join("")+'</div>':'<p class="fine">Воронка пока без этапов.</p>';
+}
+
 async function loadWorkspace() {
   workspaceData = await api("/api/workspace");
   const dirs = '<option value="">Без направления</option>' + workspaceData.directions.map(d=>'<option value="'+escapeHtml(d.id)+'">'+escapeHtml(d.title)+'</option>').join("");
-  $("client-direction").innerHTML=dirs; $("project-direction").innerHTML=dirs; $("task-direction").innerHTML=dirs;
+  $("client-direction").innerHTML=dirs; $("project-direction").innerHTML=dirs; $("task-direction").innerHTML=dirs; $("business-project-direction").innerHTML=dirs;
   $("project-client").innerHTML='<option value="">Собственный проект / без клиента</option>'+workspaceData.clients.filter(c=>c.status!=="closed").map(c=>'<option value="'+escapeHtml(c.id)+'">'+escapeHtml(c.name)+'</option>').join("");
+  const activeBusinessProjects=(workspaceData.business_projects||[]).filter(p=>Number(p.active)===1);
+  $("business-project-catalog").innerHTML=(workspaceData.business_projects||[]).length?workspaceData.business_projects.map(p=>'<details class="business-catalog-item"><summary><b>'+escapeHtml(p.title)+'</b><small>'+escapeHtml(p.direction_title)+' · '+(Number(p.active)===1?'Активен':'Отключён')+'</small></summary><form data-edit-business-project="'+escapeHtml(p.id)+'"><label>Название<input name="title" required maxlength="160" value="'+escapeHtml(p.title)+'"></label><label>Описание<textarea name="description" rows="2" maxlength="3000">'+escapeHtml(p.description||"")+'</textarea></label><button type="submit" class="button ghost">Сохранить продукт / услугу</button></form></details>').join(""):'<p class="fine">Каталог пока пуст. Добавь первый продукт или заполни стартовый каталог.</p>';
+  const businessProjectOptions='<option value="">Выбрать проект направления</option>'+activeBusinessProjects.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.direction_title)+' · '+escapeHtml(p.title)+'</option>').join("");
+  $("business-stage-project").innerHTML=businessProjectOptions;
+  const stageEditorOptions='<option value="">Выбрать этап</option>'+(workspaceData.business_project_stages||[]).map(st=>{const bp=activeBusinessProjects.find(p=>p.id===st.business_project_id);return '<option value="'+escapeHtml(st.id)+'">'+escapeHtml(bp?.title||"Проект")+' · '+escapeHtml(st.title)+'</option>';}).join("");
+  $("business-stage-edit-select").innerHTML=stageEditorOptions;
+  if((workspaceData.business_project_stages||[]).length){$("business-stage-edit-select").value=workspaceData.business_project_stages[0].id;fillBusinessStageEditor();}
+
+  const previousFunnelProject=$("business-funnel-project").value;
+  $("business-funnel-project").innerHTML=businessProjectOptions;
+  $("business-funnel-project").value=activeBusinessProjects.some(p=>p.id===previousFunnelProject)?previousFunnelProject:(activeBusinessProjects[0]?.id||"");
+  renderBusinessFunnel();
+
   $("task-client").innerHTML='<option value="">Без клиента</option>'+workspaceData.clients.filter(c=>c.status!=="closed").map(c=>'<option value="'+escapeHtml(c.id)+'">'+escapeHtml(c.name)+'</option>').join("");
   const clientOptions='<option value="">Без клиента</option>'+workspaceData.clients.filter(c=>c.status!=="closed").map(c=>'<option value="'+escapeHtml(c.id)+'">'+escapeHtml(c.name)+'</option>').join("");
   const projectOptions='<option value="">Без проекта</option>'+workspaceData.projects.filter(p=>!["done","archived"].includes(p.status)).map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.title)+(p.client_name?' · '+escapeHtml(p.client_name):'')+'</option>').join("");
@@ -1111,7 +1313,13 @@ async function loadWorkspace() {
   const portfolio=workspaceData.clients.filter(c=>c.status!=="closed").reduce((a,c)=>({active:a.active+Number(c.active_projects||0),open:a.open+Number(c.open_tasks||0),overdue:a.overdue+Number(c.overdue_tasks||0),stale:a.stale+Number(c.stale_projects||0),due:a.due+Number(c.outstanding_payment||0)}),{active:0,open:0,overdue:0,stale:0,due:0});
   const activity=workspaceData.client_activity_summary||{week:{},month:{}};
   const activityHtml='<div class="client-activity-period"><b>Работа с клиентами за неделю</b><span>'+Number(activity.week?.interactions||0)+' контактов · '+Number(activity.week?.meetings||0)+' встреч · '+Number(activity.week?.tasks_completed||0)+' задач завершено</span><b>За 30 дней</b><span>'+Number(activity.month?.interactions||0)+' контактов · '+Number(activity.month?.meetings||0)+' встреч · '+Number(activity.month?.tasks_completed||0)+' задач завершено</span></div>';
-  $("workspace-clients").innerHTML=activityHtml+(workspaceData.clients.length?'<div class="client-portfolio-summary"><div><small>Активные проекты</small><b>'+portfolio.active+'</b></div><div><small>Открытые задачи</small><b>'+portfolio.open+'</b></div><div class="'+(portfolio.overdue?'warning':'')+'"><small>Просроченные задачи</small><b>'+portfolio.overdue+'</b></div><div><small>Ожидается оплат</small><b>'+money(portfolio.due)+'</b></div></div>':'')+(workspaceData.clients.some(c=>c.status!=="closed")?workspaceData.clients.filter(c=>c.status!=="closed").map(c=>{const overdue=Number(c.overdue_tasks||0),last=c.last_activity||"Нет записей",alerts=[];if(Number(c.overdue_project_deadlines||0))alerts.push("Срок проекта прошёл: "+c.overdue_project_deadlines);if(Number(c.upcoming_project_deadlines||0))alerts.push("Срок в ближайшие 7 дней: "+c.upcoming_project_deadlines);if(Number(c.stale_projects||0))alerts.push("Без движения более 14 дней: "+c.stale_projects);if(Number(c.outstanding_payment||0)>0)alerts.push("Ожидается оплата: "+money(c.outstanding_payment));return '<article class="workspace-item client-portfolio-card"><b>'+escapeHtml(c.name)+'</b><small>'+escapeHtml(c.direction_title||"Без направления")+' · '+Number(c.project_count||0)+' проектов · '+({lead:"Потенциальный",active:"Активный",paused:"Пауза",closed:"Завершён"})[c.status]+'</small><div class="client-portfolio-metrics"><span><small>В работе</small><b>'+Number(c.active_projects||0)+' проектов</b></span><span><small>Открыто задач</small><b>'+Number(c.open_tasks||0)+'</b></span><span class="'+(overdue?'warning':'')+'"><small>Просрочено</small><b>'+overdue+'</b></span><span><small>К получению</small><b>'+money(c.outstanding_payment||0)+'</b></span><span><small>Получено всего</small><b>'+money(c.revenue_total||0)+'</b></span><span><small>Прямые расходы всего</small><b>'+money(c.direct_expenses_total||0)+'</b></span><span><small>Финансовый вклад</small><b>'+money(c.economics?.contribution??(Number(c.revenue_total||0)-Number(c.direct_expenses_total||0)))+'</b></span><span><small>Маржа</small><b>'+(c.economics?.margin_percent===null||c.economics?.margin_percent===undefined?"—":c.economics.margin_percent+"%")+'</b></span><span><small>Учтено времени</small><b>'+duration(Number(c.tracked_minutes||0))+'</b></span><span><small>Выручка в час</small><b>'+(Number(c.tracked_minutes||0)>0?money(Number(c.revenue_total||0)/(Number(c.tracked_minutes)/60)):"—")+'</b></span><span><small>Вклад в час</small><b>'+(Number(c.tracked_minutes||0)>0?money((Number(c.revenue_total||0)-Number(c.direct_expenses_total||0))/(Number(c.tracked_minutes)/60)):"—")+'</b></span><span><small>Оценка открытых задач</small><b>'+(Number(c.open_estimated_minutes||0)?duration(Number(c.open_estimated_minutes)): "Не задана")+'</b></span></div><div class="client-risk-flags">'+(alerts.length?alerts.map(x=>'<span>'+escapeHtml(x)+'</span>').join(""):'<span class="ok">Нет критичных сигналов по проектам</span>')+'</div><small>'+(c.next_deadline?'Ближайший срок: '+escapeHtml(c.next_deadline):'Нет предстоящих сроков')+' · Последняя запись: '+escapeHtml(last)+'</small><small>'+escapeHtml(c.contact||"Контакт не указан")+'</small><div class="workspace-actions"><button type="button" class="button ghost" data-open-client-history="'+escapeHtml(c.id)+'">История взаимодействий</button>'+(c.status==="closed"?'<button type="button" class="button ghost" data-restore-workspace="client" data-id="'+escapeHtml(c.id)+'">Восстановить клиента</button>':'')+'</div><div class="client-history hidden" data-client-history-panel="'+escapeHtml(c.id)+'"></div><details class="workspace-edit"><summary>Изменить клиента</summary><form data-edit-client="'+escapeHtml(c.id)+'"><label>Имя / компания<input name="name" required maxlength="160" value="'+escapeHtml(c.name)+'"></label><label>Контакт<input name="contact" maxlength="240" value="'+escapeHtml(c.contact||"")+'"></label><label>Статус<select name="status"><option value="lead" '+(c.status==="lead"?"selected":"")+'>Потенциальный</option><option value="active" '+(c.status==="active"?"selected":"")+'>Активный</option><option value="paused" '+(c.status==="paused"?"selected":"")+'>Пауза</option><option value="closed" '+(c.status==="closed"?"selected":"")+'>Завершён</option></select></label><label>Заметки<textarea name="notes" rows="2" maxlength="3000">'+escapeHtml(c.notes||"")+'</textarea></label><button type="submit" class="button ghost">Сохранить клиента</button></form></details></article>'}).join(""):'<p class="muted">Активных клиентов пока нет.</p>');
+  $("workspace-clients").innerHTML=activityHtml+(workspaceData.clients.length?'<div class="client-portfolio-summary"><div><small>Активные проекты</small><b>'+portfolio.active+'</b></div><div><small>Открытые задачи</small><b>'+portfolio.open+'</b></div><div class="'+(portfolio.overdue?'warning':'')+'"><small>Просроченные задачи</small><b>'+portfolio.overdue+'</b></div><div><small>Ожидается оплат</small><b>'+money(portfolio.due)+'</b></div></div>':'')+(workspaceData.clients.some(c=>c.status!=="closed")?workspaceData.clients.filter(c=>c.status!=="closed").map(c=>{const overdue=Number(c.overdue_tasks||0),last=c.last_activity||"Нет записей",alerts=[];if(Number(c.overdue_project_deadlines||0))alerts.push("Срок проекта прошёл: "+c.overdue_project_deadlines);if(Number(c.upcoming_project_deadlines||0))alerts.push("Срок в ближайшие 7 дней: "+c.upcoming_project_deadlines);if(Number(c.stale_projects||0))alerts.push("Без движения более 14 дней: "+c.stale_projects);if(Number(c.outstanding_payment||0)>0)alerts.push("Ожидается оплата: "+money(c.outstanding_payment));const memberships=(c.business_project_memberships||[]);
+    const membershipsHtml='<section class="client-business-projects"><b>Проекты направлений</b>'+(memberships.length?memberships.map(m=>{
+      const stageOptions=(workspaceData.business_project_stages||[]).filter(st=>st.business_project_id===m.business_project_id).map(st=>'<option value="'+escapeHtml(st.id)+'" '+(st.id===m.stage_id?'selected':'')+'>'+escapeHtml(st.title)+'</option>').join("");
+      const statusLabel={active:"В воронке",paused:"Пауза",completed:"Завершён"}[m.status]||m.status;
+      return '<div class="client-business-project-row"><span><strong>'+escapeHtml(m.business_project_title)+'</strong><small>'+escapeHtml(m.direction_title)+' · '+statusLabel+'</small></span><label>Этап<select data-membership-stage="'+escapeHtml(m.id)+'">'+stageOptions+'</select></label></div>';
+    }).join(""):'<small class="muted">Пока не выбран ни один проект направления.</small>')+'<div class="client-business-project-add"><select data-link-business-project><option value="">Добавить проект в воронку</option>'+activeBusinessProjects.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.direction_title)+' · '+escapeHtml(p.title)+'</option>').join("")+'</select><button type="button" class="button ghost" data-add-business-project>Добавить</button></div></section>';
+    return '<article class="workspace-item client-portfolio-card" data-client-card="'+escapeHtml(c.id)+'"><b>'+escapeHtml(c.name)+'</b><small>'+escapeHtml(c.direction_title||"Без направления")+' · '+Number(c.project_count||0)+' проектов · '+({lead:"Потенциальный",active:"Активный",paused:"Пауза",closed:"Завершён"})[c.status]+'</small><div class="client-portfolio-metrics"><span><small>В работе</small><b>'+Number(c.active_projects||0)+' проектов</b></span><span><small>Покупки</small><b>'+Number(c.won_order_count||0)+' заказов · '+money(c.won_order_revenue||0)+'</b></span><span><small>Открыто задач</small><b>'+Number(c.open_tasks||0)+'</b></span><span class="'+(overdue?'warning':'')+'"><small>Просрочено</small><b>'+overdue+'</b></span><span><small>К получению</small><b>'+money(c.outstanding_payment||0)+'</b></span><span><small>Получено всего</small><b>'+money(c.revenue_total||0)+'</b></span><span><small>Прямые расходы всего</small><b>'+money(c.direct_expenses_total||0)+'</b></span><span><small>Финансовый вклад</small><b>'+money(c.economics?.contribution??(Number(c.revenue_total||0)-Number(c.direct_expenses_total||0)))+'</b></span><span><small>Маржа</small><b>'+(c.economics?.margin_percent===null||c.economics?.margin_percent===undefined?"—":c.economics.margin_percent+"%")+'</b></span><span><small>Учтено времени</small><b>'+duration(Number(c.tracked_minutes||0))+'</b></span><span><small>Выручка в час</small><b>'+(Number(c.tracked_minutes||0)>0?money(Number(c.revenue_total||0)/(Number(c.tracked_minutes)/60)):"—")+'</b></span><span><small>Вклад в час</small><b>'+(Number(c.tracked_minutes||0)>0?money((Number(c.revenue_total||0)-Number(c.direct_expenses_total||0))/(Number(c.tracked_minutes)/60)):"—")+'</b></span><span><small>Оценка открытых задач</small><b>'+(Number(c.open_estimated_minutes||0)?duration(Number(c.open_estimated_minutes)): "Не задана")+'</b></span></div><div class="client-risk-flags">'+(alerts.length?alerts.map(x=>'<span>'+escapeHtml(x)+'</span>').join(""):'<span class="ok">Нет критичных сигналов по проектам</span>')+'</div><small>'+(c.next_deadline?'Ближайший срок: '+escapeHtml(c.next_deadline):'Нет предстоящих сроков')+' · Последняя запись: '+escapeHtml(last)+'</small><small>Первое касание: '+escapeHtml(c.first_touch_on||"Не зафиксировано")+' · Первая покупка: '+escapeHtml(c.first_purchase_at||"Пока не было")+'</small><small>'+escapeHtml(c.contact||"Контакт не указан")+'</small>'+membershipsHtml+'<div class="workspace-actions"><button type="button" class="button ghost" data-open-client-history="'+escapeHtml(c.id)+'">История взаимодействий</button>'+(c.status==="closed"?'<button type="button" class="button ghost" data-restore-workspace="client" data-id="'+escapeHtml(c.id)+'">Восстановить клиента</button>':'')+'</div><div class="client-history hidden" data-client-history-panel="'+escapeHtml(c.id)+'"></div><details class="workspace-edit"><summary>Изменить клиента</summary><form data-edit-client="'+escapeHtml(c.id)+'"><label>Имя / компания<input name="name" required maxlength="160" value="'+escapeHtml(c.name)+'"></label><label>Контакт<input name="contact" maxlength="240" value="'+escapeHtml(c.contact||"")+'"></label><label>Статус<select name="status"><option value="lead" '+(c.status==="lead"?"selected":"")+'>Потенциальный</option><option value="active" '+(c.status==="active"?"selected":"")+'>Активный</option><option value="paused" '+(c.status==="paused"?"selected":"")+'>Пауза</option><option value="closed" '+(c.status==="closed"?"selected":"")+'>Завершён</option></select></label><label>Заметки<textarea name="notes" rows="2" maxlength="3000">'+escapeHtml(c.notes||"")+'</textarea></label><button type="submit" class="button ghost">Сохранить клиента</button></form></details></article>'}).join(""):'<p class="muted">Активных клиентов пока нет.</p>');
   const workloadHorizons=workspaceData.project_workload_summary||[];
   $("project-workload-summary").innerHTML=workloadHorizons.length?'<div class="project-workload-heading"><b>Нагрузка по ближайшим срокам</b><small>Оценка оставшейся работы с учётом запланированных встреч, поездок, личных событий и хобби. Сон и рабочие блоки не вычитаются.</small></div><div class="project-workload-grid">'+workloadHorizons.map(h=>'<div><small>Срок до '+h.days+' дней</small><b>'+Number(h.projects||0)+' проектов</b><span>'+duration(Number(h.estimated_minutes||0))+' оценённой работы</span><span>'+Number(h.unestimated_tasks||0)+' задач без оценки</span>'+(workspaceData.work_capacity?.configured?'<span>Календарь занят: '+duration(Number(h.calendar_busy_minutes||0))+'</span><span>Доступно после календаря: '+duration(Number(h.capacity_minutes||0))+'</span><span>Загрузка: '+(h.load_percent===null?'—':h.load_percent+'%')+(h.over_capacity?' · выше ёмкости':'')+'</span>':'')+'</div>').join("")+'</div>'+(workspaceData.work_capacity?.configured?'<small class="fine">График: '+workspaceData.work_capacity.working_days.map(d=>["","Пн","Вт","Ср","Чт","Пт","Сб","Вс"][d]).join(", ")+' · '+duration(workspaceData.work_capacity.daily_capacity_minutes)+' в выбранный день. Это предварительная оценка по срокам, не календарный план.</small>':'<small class="fine">Рабочая ёмкость не настроена. Сохрани график в блоке «План на сегодня», чтобы включить сравнение с доступным временем.</small>'):'';
   const dailyLoad=workspaceData.project_daily_load;
@@ -1129,6 +1337,12 @@ async function loadWorkspace() {
 }
 $("client-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/workspace",{method:"POST",body:JSON.stringify({type:"client",name:$("client-name").value,direction_id:$("client-direction").value||null,contact:$("client-contact").value,notes:$("client-notes").value})});$("client-form").reset();await loadWorkspace();}catch(err){alert(err.message);}});
 $("project-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/workspace",{method:"POST",body:JSON.stringify({type:"project",title:$("project-title").value,client_id:$("project-client").value||null,direction_id:$("project-direction").value||null,description:$("project-description").value,expected_result:$("project-result").value,deadline:$("project-deadline").value||null,budget:$("project-budget").value||0,cost_budget:$("project-cost-budget").value||0})});$("project-form").reset();await loadWorkspace();}catch(err){alert(err.message);}});
+$("seed-business-catalog").addEventListener("click",async()=>{const button=$("seed-business-catalog");button.disabled=true;try{const result=await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"seed_defaults"})});await loadWorkspace();alert("Создано проектов: "+result.created+". Уже существовало: "+result.existing+".");}catch(err){alert(err.message);}finally{button.disabled=false;}});
+$("business-project-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"create_project",direction_id:$("business-project-direction").value,title:$("business-project-title").value,description:$("business-project-description").value})});$("business-project-form").reset();await loadWorkspace();}catch(err){alert(err.message);}});
+$("business-project-catalog").addEventListener("submit",async e=>{const form=e.target.closest("form[data-edit-business-project]");if(!form)return;e.preventDefault();const values=Object.fromEntries(new FormData(form));const button=form.querySelector("button");button.disabled=true;try{await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"update_project",id:form.dataset.editBusinessProject,title:values.title,description:values.description})});await loadWorkspace();}catch(err){alert(err.message);button.disabled=false;}});
+$("business-stage-edit-select").addEventListener("change",fillBusinessStageEditor);
+$("business-stage-edit-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"update_stage",id:$("business-stage-edit-select").value,title:$("business-stage-edit-title").value,sort_order:$("business-stage-edit-order").value,color:$("business-stage-edit-color").value})});await loadWorkspace();}catch(err){alert(err.message);}});
+$("business-project-stage-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"create_stage",business_project_id:$("business-stage-project").value,title:$("business-stage-title").value})});$("business-stage-title").value="";await loadWorkspace();}catch(err){alert(err.message);}});
 $("life-area-form").addEventListener("submit",async e=>{e.preventDefault();try{await api("/api/workspace",{method:"POST",body:JSON.stringify({type:"life_area",title:$("life-area-title").value,description:$("life-area-description").value})});$("life-area-form").reset();await loadWorkspace();}catch(err){alert(err.message);}});
 $("workspace-clients").addEventListener("submit",async e=>{const form=e.target.closest("form[data-edit-client]");if(!form)return;e.preventDefault();const v=Object.fromEntries(new FormData(form));try{await api("/api/workspace",{method:"PATCH",body:JSON.stringify({type:"client",id:form.dataset.editClient,...v})});await loadWorkspace();}catch(err){alert(err.message);}});
 
@@ -1178,6 +1392,7 @@ async function loadClientHistory(clientId){
  catch(err){panel.innerHTML='<p class="error">'+escapeHtml(err.message)+'</p>';}
 }
 $("workspace-clients").addEventListener("click",async e=>{
+ const addProject=e.target.closest("[data-add-business-project]");if(addProject){const card=addProject.closest("[data-client-card]"),select=card?.querySelector("[data-link-business-project]"),projectId=select?.value;if(!card||!projectId){alert("Выбери проект направления.");return;}addProject.disabled=true;try{await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"link_client",client_id:card.dataset.clientCard,business_project_id:projectId})});await loadWorkspace();}catch(err){alert(err.message);addProject.disabled=false;}return;}
  const restore=e.target.closest("[data-restore-workspace]");if(restore){restore.disabled=true;try{await api("/api/workspace",{method:"POST",body:JSON.stringify({action:"restore",type:restore.dataset.restoreWorkspace,id:restore.dataset.id})});await loadWorkspace();}catch(err){alert(err.message);restore.disabled=false;}return;}
  const button=e.target.closest("[data-open-client-history]");if(!button)return;
  const id=button.dataset.openClientHistory,panel=document.querySelector('[data-client-history-panel="'+CSS.escape(id)+'"]');
@@ -1185,6 +1400,9 @@ $("workspace-clients").addEventListener("click",async e=>{
  if(!panel.classList.contains("hidden")){panel.classList.add("hidden");button.textContent="История взаимодействий";return;}
  button.textContent="Скрыть историю";await loadClientHistory(id);
 });
+$("business-funnel-project").addEventListener("change",renderBusinessFunnel);
+$("workspace-clients").addEventListener("change",async e=>{const select=e.target.closest("[data-membership-stage]");if(!select)return;select.disabled=true;try{await api("/api/business-projects",{method:"POST",body:JSON.stringify({action:"move_client",id:select.dataset.membershipStage,stage_id:select.value})});await loadWorkspace();}catch(err){alert(err.message);select.disabled=false;}});
+
 $("workspace-clients").addEventListener("submit",async e=>{
  const form=e.target.closest("form[data-client-history-form]");if(!form)return;e.preventDefault();
  const values=Object.fromEntries(new FormData(form));values.client_id=form.dataset.clientHistoryForm;
@@ -1900,17 +2118,48 @@ $("sleep-history").addEventListener("submit",async event=>{
 });
 
 async function boot() {
+  let user;
   try {
-    const { user } = await api("/api/auth/me");
-    if (!user) return showAuth();
-    showApp(user.email);
-    const wakeRequested=new URLSearchParams(window.location.search).get("wake")==="1";
-    if(wakeRequested){
-      window.history.replaceState({}, "", window.location.pathname+window.location.hash);
-      try{await api("/api/sleep",{method:"POST",body:JSON.stringify({action:"wake",source:"push"})});}
-      catch(error){$("sleep-status").textContent="Не удалось автоматически подтвердить пробуждение. Нажмите «Подтвердить пробуждение» после восстановления соединения.";}
-    }
-    await refreshWakeNotificationStatus().catch(()=>{}); await loadDashboardData(); await loadFinance(); await loadProfitability(); await loadRevenuePlan(); await loadRevenueScenarios(); await loadSalesPlan(); await loadDeals(); await loadAnalytics(); await loadWorkspace(); await loadCharity(); await loadDreams(); await loadRecurringTemplates(); await loadTasks(); startTaskTimerSync(); calendarSelected=localToday; calendarAnchor=new Date(localToday+"T12:00:00"); await loadCalendar(); await loadSleep().catch(err=>{ $("sleep-status").textContent="Не удалось загрузить записи сна: "+err.message; }); await loadPlanner();
-  } catch { showAuth(); }
+    const response=await api("/api/auth/me");
+    user=response.user;
+  } catch(error) {
+    console.error("Не удалось проверить сессию:",error);
+    showAuth();
+    return;
+  }
+  if (!user) return showAuth();
+  showApp(user.email);
+  const wakeRequested=new URLSearchParams(window.location.search).get("wake")==="1";
+  if(wakeRequested){
+    window.history.replaceState({}, "", window.location.pathname+window.location.hash);
+    try{await api("/api/sleep",{method:"POST",body:JSON.stringify({action:"wake",source:"push"})});}
+    catch(error){$("sleep-status").textContent="Не удалось автоматически подтвердить пробуждение. Нажмите «Подтвердить пробуждение» после восстановления соединения.";}
+  }
+  await refreshWakeNotificationStatus().catch(error=>console.warn("Push status:",error));
+  const sections=[
+    ["главная",loadDashboardData],
+    ["финансы",loadFinance],
+    ["рентабельность",loadProfitability],
+    ["план доходов",loadRevenuePlan],
+    ["сценарии доходов",loadRevenueScenarios],
+    ["план продаж",loadSalesPlan],
+    ["сделки",loadDeals],
+    ["аналитика",loadAnalytics],
+    ["рабочее пространство",loadWorkspace],
+    ["благотворительность",loadCharity],
+    ["мечты",loadDreams],
+    ["регулярные шаблоны",loadRecurringTemplates],
+    ["задачи",loadTasks]
+  ];
+  for(const [name,load] of sections){
+    try{await load();}
+    catch(error){console.error("Не удалось загрузить раздел «"+name+"»:",error);}
+  }
+  startTaskTimerSync();
+  calendarSelected=localToday;
+  calendarAnchor=new Date(localToday+"T12:00:00");
+  try{await loadCalendar();}catch(error){console.error("Не удалось загрузить календарь:",error);}
+  await loadSleep().catch(error=>{$("sleep-status").textContent="Не удалось загрузить записи сна: "+error.message;});
+  try{await loadPlanner();}catch(error){console.error("Не удалось загрузить планировщик:",error);}
 }
 boot();

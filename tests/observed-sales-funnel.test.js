@@ -80,3 +80,16 @@ test("does not fabricate sales cycle duration when event dates are missing",()=>
  assert.equal(result.avg_contact_to_won_days,null);
  assert.equal(result.contact_to_won_sample,0);
 });
+
+test("counts deals created directly in a qualified or won stage",()=>{
+ const result=buildObservedSalesFunnel({
+  interactionRows:[{direction_id:"d",client_id:"c",first_contact_on:"2026-12-01"}],
+  dealEventRows:[
+   {direction_id:"d",client_id:"c",created_at:"2026-12-02 10:00:00",changes_json:'[{"field":"created","to":"Заказ"},{"field":"stage","from":null,"to":"won"}]'}
+  ]
+ })[0];
+ assert.equal(result.observed_contacted_clients,1);
+ assert.equal(result.qualified_clients,1);
+ assert.equal(result.won_clients,1);
+ assert.equal(result.avg_contact_to_won_days,1);
+});

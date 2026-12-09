@@ -13,18 +13,38 @@ export async function onRequestGet({ request, env }) {
   const settings = await env.DB.prepare("SELECT timezone FROM settings WHERE user_id=?").bind(user.id).first();
   const today = dateInZone(settings?.timezone || "Europe/Moscow");
   const monthStart = today.slice(0,7)+"-01";
-  const [buckets, allocations, expenses, transfers, incomeHistory, spendingHistory] = await Promise.all([
+  const [buckets, allocations, expenseOutflows, expenseReversals, transfers, incomeHistory, spendingOutflows, spendingReversals] = await Promise.all([
     env.DB.prepare("SELECT * FROM income_buckets WHERE user_id=? ORDER BY active DESC,sort_order,title").bind(user.id).all(),
     env.DB.prepare("SELECT bucket_id,SUM(amount) amount FROM income_bucket_allocations WHERE user_id=? GROUP BY bucket_id").bind(user.id).all(),
-    env.DB.prepare("SELECT bucket_id,SUM(amount) amount FROM (SELECT bucket_id,amount FROM expenses WHERE user_id=? AND bucket_id IS NOT NULL UNION ALL SELECT e.bucket_id,-r.amount FROM irregular_expense_payment_reversals r JOIN expenses e ON e.id=r.expense_id AND e.user_id=r.user_id WHERE r.user_id=? AND e.bucket_id IS NOT NULL UNION ALL SELECT bucket_id,amount FROM debt_payments WHERE user_id=? AND bucket_id IS NOT NULL UNION ALL SELECT p.bucket_id,-r.amount FROM debt_payment_reversals r JOIN debt_payments p ON p.id=r.debt_payment_id AND p.user_id=r.user_id WHERE r.user_id=? AND p.bucket_id IS NOT NULL UNION ALL SELECT bucket_id,amount FROM obligation_payments WHERE user_id=? AND bucket_id IS NOT NULL UNION ALL SELECT p.bucket_id,-r.amount FROM obligation_payment_reversals r JOIN obligation_payments p ON p.id=r.obligation_payment_id AND p.user_id=r.user_id WHERE r.user_id=? AND p.bucket_id IS NOT NULL) GROUP BY bucket_id").bind(user.id,user.id,user.id,user.id,user.id,user.id).all(),
+    // Keep each compound SELECT within D1's five-term limit.
+    env.DB.prepare("SELECT bucket_id,SUM(amount) amount FROM (SELECT bucket_id,amount FROM expenses WHERE user_id=? AND bucket_id IS NOT NULL UNION ALL SELECT bucket_id,amount FROM debt_payments WHERE user_id=? AND bucket_id IS NOT NULL UNION ALL SELECT bucket_id,amount FROM obligation_payments WHERE user_id=? AND bucket_id IS NOT NULL) GROUP BY bucket_id").bind(user.id,user.id,user.id).all(),
+    env.DB.prepare("SELECT bucket_id,SUM(amount) amount FROM (SELECT e.bucket_id,r.amount FROM irregular_expense_payment_reversals r JOIN expenses e ON e.id=r.expense_id AND e.user_id=r.user_id WHERE r.user_id=? AND e.bucket_id IS NOT NULL UNION ALL SELECT p.bucket_id,r.amount FROM debt_payment_reversals r JOIN debt_payments p ON p.id=r.debt_payment_id AND p.user_id=r.user_id WHERE r.user_id=? AND p.bucket_id IS NOT NULL UNION ALL SELECT p.bucket_id,r.amount FROM obligation_payment_reversals r JOIN obligation_payments p ON p.id=r.obligation_payment_id AND p.user_id=r.user_id WHERE r.user_id=? AND p.bucket_id IS NOT NULL) GROUP BY bucket_id").bind(user.id,user.id,user.id).all(),
     env.DB.prepare("SELECT t.source_bucket_id, SUM(t.amount-COALESCE(r.amount,0)) amount FROM bucket_funding_transfers t LEFT JOIN bucket_funding_transfer_reversals r ON r.transfer_id=t.id AND r.user_id=t.user_id WHERE t.user_id=? GROUP BY t.source_bucket_id").bind(user.id).all(),
     env.DB.prepare("SELECT substr(received_on,1,7) month,SUM(amount) total FROM income_entries WHERE user_id=? AND received_on>=date(?,'-3 months') AND received_on<? GROUP BY substr(received_on,1,7)").bind(user.id,monthStart,monthStart).all(),
-    env.DB.prepare("SELECT bucket_id,substr(spent_on,1,7) month,SUM(amount) total FROM (SELECT bucket_id,amount,spent_on FROM expenses WHERE user_id=? UNION ALL SELECT e.bucket_id,-r.amount,r.reversed_on AS spent_on FROM irregular_expense_payment_reversals r JOIN expenses e ON e.id=r.expense_id AND e.user_id=r.user_id WHERE r.user_id=? UNION ALL SELECT bucket_id,amount,paid_on AS spent_on FROM debt_payments WHERE user_id=? UNION ALL SELECT p.bucket_id,-r.amount,r.reversed_on AS spent_on FROM debt_payment_reversals r JOIN debt_payments p ON p.id=r.debt_payment_id AND p.user_id=r.user_id WHERE r.user_id=? UNION ALL SELECT bucket_id,amount,paid_on AS spent_on FROM obligation_payments WHERE user_id=? UNION ALL SELECT p.bucket_id,-r.amount,r.reversed_on AS spent_on FROM obligation_payment_reversals r JOIN obligation_payments p ON p.id=r.obligation_payment_id AND p.user_id=r.user_id WHERE r.user_id=?) WHERE bucket_id IS NOT NULL AND spent_on>=date(?,'-3 months') AND spent_on<? GROUP BY bucket_id,substr(spent_on,1,7)").bind(user.id,user.id,user.id,user.id,user.id,user.id,monthStart,monthStart).all()
+    env.DB.prepare("SELECT bucket_id,substr(spent_on,1,7) month,SUM(amount) total FROM (SELECT bucket_id,amount,spent_on FROM expenses WHERE user_id=? UNION ALL SELECT bucket_id,amount,paid_on AS spent_on FROM debt_payments WHERE user_id=? UNION ALL SELECT bucket_id,amount,paid_on AS spent_on FROM obligation_payments WHERE user_id=?) WHERE bucket_id IS NOT NULL AND spent_on>=date(?,'-3 months') AND spent_on<? GROUP BY bucket_id,substr(spent_on,1,7)").bind(user.id,user.id,user.id,monthStart,monthStart).all(),
+    env.DB.prepare("SELECT bucket_id,substr(spent_on,1,7) month,SUM(amount) total FROM (SELECT e.bucket_id,r.amount,r.reversed_on AS spent_on FROM irregular_expense_payment_reversals r JOIN expenses e ON e.id=r.expense_id AND e.user_id=r.user_id WHERE r.user_id=? UNION ALL SELECT p.bucket_id,r.amount,r.reversed_on AS spent_on FROM debt_payment_reversals r JOIN debt_payments p ON p.id=r.debt_payment_id AND p.user_id=r.user_id WHERE r.user_id=? UNION ALL SELECT p.bucket_id,r.amount,r.reversed_on AS spent_on FROM obligation_payment_reversals r JOIN obligation_payments p ON p.id=r.obligation_payment_id AND p.user_id=r.user_id WHERE r.user_id=?) WHERE bucket_id IS NOT NULL AND spent_on>=date(?,'-3 months') AND spent_on<? GROUP BY bucket_id,substr(spent_on,1,7)").bind(user.id,user.id,user.id,monthStart,monthStart).all()
   ]);
-  const rows = calculateBucketBalances(buckets.results, allocations.results, expenses.results, transfers.results);
+  const netByBucket = new Map();
+  for (const row of expenseOutflows.results) netByBucket.set(row.bucket_id, (netByBucket.get(row.bucket_id) || 0) + Number(row.amount || 0));
+  for (const row of expenseReversals.results) netByBucket.set(row.bucket_id, (netByBucket.get(row.bucket_id) || 0) - Number(row.amount || 0));
+  const expenses = [...netByBucket].map(([bucket_id, amount]) => ({ bucket_id, amount }));
+  const netByBucketMonth = new Map();
+  for (const row of spendingOutflows.results) {
+    const key = row.bucket_id + "|" + row.month;
+    netByBucketMonth.set(key, (netByBucketMonth.get(key) || 0) + Number(row.total || 0));
+  }
+  for (const row of spendingReversals.results) {
+    const key = row.bucket_id + "|" + row.month;
+    netByBucketMonth.set(key, (netByBucketMonth.get(key) || 0) - Number(row.total || 0));
+  }
+  const spendingHistory = [...netByBucketMonth].map(([key, total]) => {
+    const [bucket_id, month] = key.split("|");
+    return { bucket_id, month, total };
+  });
+  const rows = calculateBucketBalances(buckets.results, allocations.results, expenses, transfers.results);
   const activeRows = rows.filter(row => Number(row.active) === 1);
   const percentageTotal = activeRows.reduce((sum, row) => sum + Number(row.percentage), 0);
-  const recommendation = buildBucketRecommendations(activeRows,incomeHistory.results,spendingHistory.results,{historyMonths:3});
+  const recommendation = buildBucketRecommendations(activeRows,incomeHistory.results,spendingHistory,{historyMonths:3});
   return json({ buckets: rows, percentage_total: Math.round(percentageTotal * 100) / 100, allocation_ready: Math.abs(percentageTotal - 100) < 0.0001, recommendation });
 }
 
